@@ -1,0 +1,25 @@
+# Environment secrets
+.env
+.env*
+.env*.local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+!.env.example
+
+# Dependencies and generated output
+node_modules/
+.next/
+out/
+build/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Operating system and local tooling
+.DS_Store
+.pnp
+.pnp.*
+*.pem
+npm-debug.log*

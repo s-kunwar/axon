@@ -1,0 +1,167 @@
+================================================================================
+FILE: 01_PRODUCT_AND_UI_UX_SPEC.txt
+PROJECT: Clinical Memory & Reasoning Ledger (Mobile-First Web App)
+COST TARGET: $0 (100% Free-Tier Prototype)
+DESIGN PHILOSOPHY: Calm, Minimalist, Smartphone-First (90% Mobile / 10% Desktop)
+================================================================================
+
+1. CORE PRODUCT VISION & VALUE PROPOSITION
+--------------------------------------------------------------------------------
+- Problem: In India, outpatient consultations last 2-6 minutes. Doctors write
+  compressed prescriptions (what to take) and explain reasoning verbally in
+  code-switched English/Hindi (why to take it, what was ruled out, red flags).
+  Patients forget 40-80% of verbal explanations. When visiting Doctor 2 after a
+  doctor transfer or second opinion, the patient cannot explain Doctor 1's
+  clinical logic, causing repeated tests and conflicting prescriptions.
+- Solution: A patient-controlled clinical reasoning timeline that captures
+  consented consultation audio + prescriptions/reports, decodes medical jargon
+  for the patient, presents a 60-second clinical handoff card on the patient's
+  phone for Doctor 2, and lets Doctor 2 ask voice questions or speak live
+  revisions directly into the phone.
+- Key Architectural Shift (Zero-QR Direct Handoff):
+  Instead of QR codes, the patient taps "Hand Over to Doctor" on their phone,
+  locks navigation to a clean read-only Handoff + Voice Q&A screen, and hands
+  the phone directly to Doctor 2.
+
+2. DESIGN SYSTEM & VISUAL TOKENS (CALM CLINICAL AESTHETIC)
+--------------------------------------------------------------------------------
+- Viewport Strategy:
+  - Mobile-first primary layout (360px - 430px width).
+  - On desktop browsers, center inside a clean mobile shell (`max-w-md mx-auto`)
+    with subtle border framing so mobile ergonomics never break.
+- Color Palette:
+  - Background Primary: #FAF9F6 (Warm Alabaster / Off-White - reduces glare)
+  - Surface / Card: #FFFFFF with 1px border #E2E8F0 (Soft Slate)
+  - Text Primary: #0F172A (Deep Slate Ink - maximum readability)
+  - Text Secondary: #475569 (Muted Slate)
+  - Brand Accent (Calm Action): #0D9488 (Clinical Teal)
+  - Recording Active State: #E11D48 (Soft Crimson pulse - unmistakable state)
+  - Nudge / Revision Highlight: #D97706 (Warm Amber) on #FEF3C7 tint
+  - Resolved / Verified State: #059669 (Sage Emerald) on #D1FAE5 tint
+- Typography & Touch Targets:
+  - Font: Inter / Plus Jakarta Sans (clean geometric sans-serif).
+  - Minimum interactive button height: 48px (thumb-friendly in one-handed use).
+  - Card padding: 16px-20px; rounded corners: 16px (`rounded-2xl`).
+  - Zero medical jargon on navigation labels.
+
+3. COMPLETE SCREEN-BY-SCREEN UI/UX SPECIFICATION
+--------------------------------------------------------------------------------
+
+[PAGE 0: LANDING PAGE - `/`]
+- Goal: Instant clarity in under 5 seconds; zero clutter; one-tap Google login.
+- Layout:
+  - Top: App wordmark + calm subtitle ("Your doctor's reasoning, remembered.").
+  - Center: 3 ultra-short visual value rows (icon + 1 short line each):
+    1. "Capture the 'Why' — Record doctor explanations with consent."
+    2. "Understand Clearly — Plain-language breakdown of meds & tests."
+    3. "60-Second Handoff — Show your next doctor what was tried & why."
+  - Bottom Sticky CTA: Full-width "Continue with Google" button (52px height)
+    + small privacy assurance note ("Encrypted storage. Offline emergency card.").
+
+[PAGE 1: CONDITION DIRECTORY PAGE - `/dashboard`]
+- Goal: Clean, independent folders for each health episode/condition.
+- Header: Greeting ("Hi, Suraj") + Offline Ready badge + Sign Out icon.
+- Main List (Vertical Stack of Condition Cards):
+  Each card represents an independent medical event/condition (e.g., "Right Eye
+  Infection", "Left Ankle Sprain") and displays ONLY 3 scannable elements:
+  1. Condition Title (Bold, 18px) + Specialty tag (e.g., "Ophthalmology")
+  2. Last Visit Date (e.g., "Last visit: 29 Nov 2026")
+  3. Status Badge (Color-coded pill):
+     - [Meds Going On] (Teal pill)
+     - [Revisit in 5 Days] (Amber pill)
+     - [Resolved] (Emerald pill)
+- Primary Action: Floating/Bottom sticky "+ New Health Event" button.
+  (Tapping opens a simple 2-field modal: Condition Name + Status).
+
+[PAGE 2: EVENT HUB PAGE - `/event/[eventId]`]
+- Goal: Central workspace for a single condition across multiple doctor visits.
+- Header: Back arrow + Condition Title + Editable Status Pill dropdown.
+- Top Prominent Mode Switcher (Full-Width Segmented Toggle, 48px height):
+  [ Doctor Brief (60s)  |  My Plain Summary ]
+  - Never hidden in a menu; sits directly below the header.
+  - "My Plain Summary" Mode: Translates complex doctor terminology into simple
+    English/Hinglish ("Bacterial conjunctivitis -> Surface eye infection caused
+    by bacteria"), explains why each medicine was given, and lists red flags.
+  - "Doctor Brief (60s)" Mode: Strips conversational filler and shows dense,
+    scannable clinical bullets anchored to timestamps (`[01:42]`) and Rx crops.
+- Primary Action Grid (4 Large Intuitive Action Cards - 2x2 Grid):
+  1. [Record Consultation] (Primary Teal highlight -> opens `/event/[id]/record`)
+  2. [Add Document / Report] (Opens unified single-sheet upload modal with
+     mandatory Document Type selector:
+     `Prescription` | `Lab Report` | `Doctor Note` | `Pharmacy Bill`)
+  3. [Doctor Handoff & Q&A] (Opens `/event/[id]/handoff` - phone handoff mode)
+  4. [Timeline & Evidence] (Scrolls to/expands chronological visit log)
+- Chronological Reasoning Timeline (Below Action Grid):
+  - Displays visits newest-first (Visit 2 -> Visit 1).
+  - Shows Working Diagnosis, Prescribed Medications + Rationale, Differentials
+    Ruled Out, and Red Flags.
+  - REVISION DISPLAY RULE: When Doctor 2 changes a diagnosis or stops a drug,
+    the new plan sits on top, and the old item stays visible underneath inside
+    a subtle muted card tagged `[Revised with reason]` showing:
+    - Original claim/med
+    - Who revised it & when (e.g., "Revised by Dr. 2 on 28 Dec")
+    - Exact clinical reason + tap-to-play audio timestamp `[00:48]`.
+
+[PAGE 3: RECORD CONSULTATION PAGE - `/event/[eventId]/record`]
+- Goal: Stress-free, transparent recording with live subtitles and quiet nudges.
+- Step 1: Consent & Fallback Banner (Shown before recording starts):
+  - Clear prompt card: "Ask your doctor: 'Can I record your instructions so I
+    don't forget anything?'"
+  - Two buttons:
+    - Primary: "Doctor Agreed — Start Live Recording"
+    - Secondary: "Doctor Declined — Record 60s Self-Summary Outside"
+- Step 2: Active Recording View:
+  - Screen Wake Lock active (prevents phone screen from sleeping mid-consult).
+  - Top Bar: Visible non-threatening badge ("Patient Memory Note-Taker • Active")
+    + live timer (`02:14`).
+  - Center: Large, unmistakable circular Record/Pause/Stop control (88px) with
+    soft crimson waveform ring when active.
+  - Live Subtitles Box: Real-time streaming Hinglish/English captions so the
+    patient can visually verify audio is being captured cleanly.
+  - Quiet Reasoning Nudge Pop-up (Floating bottom banner above record button):
+    - Silently tracks 5 clinical pillars in background:
+      1. Working Diagnosis
+      2. Differentials ("What else could this be?")
+      3. Medication Rationale ("Why this specific medicine?")
+      4. Recovery Timeline ("When should I expect improvement?")
+      5. Red Flags ("When should I return urgently?")
+    - If a pillar is missing after 90-120 seconds, a calm amber nudge card
+      slides up softly (no sound/vibration to avoid interrupting the doctor):
+      Example: "Tip to ask: 'What if symptoms don't improve in 3 days?'"
+      (Includes a dismiss `x` button).
+  - Post-Stop Flow: Tapping "Finish Visit" prompts: "Snap Prescription or Report
+    Now?" -> opens the unified Document Upload sheet to bind the photo to the
+    exact same Clinical Episode timestamp.
+
+[PAGE 4: DOCTOR HANDOFF & VOICE Q&A / REVISION PAGE - `/event/[eventId]/handoff`]
+- Goal: Hand your phone directly to Doctor 2 for a sub-60-second review,
+  grounded history Q&A, and hands-free verbal plan updates.
+- Top Bar: "Doctor Handoff Mode" + "Exit Handoff" button (requires simple
+  long-press or confirmation so Doctor 2 doesn't accidentally exit to other
+  personal folders).
+- Top Section (60-Second Clinical Handoff Card):
+  - Ultra-dense, scannable clinical summary (max 5 bullets):
+    - Presenting symptoms & onset date
+    - Prior working diagnosis & differentials ruled out
+    - Medications tried (dose, duration, clinical rationale, patient response)
+    - Key lab/report findings
+    - Active revisions (`Revised with reason` tags)
+  - Every bullet has a tiny clickable chip (`[Audio 01:42]` or `[View Rx]`)
+    that plays the exact 10-second verification clip or shows the Rx crop.
+- Bottom Sticky Section (Doctor 2 Voice Q&A & Live Correction Bar):
+  - Designed for Doctor 2 to use while holding the phone:
+  - Prominent central **Mic Button** ("Tap to Ask History or Update Plan") +
+    optional small keyboard icon for silent typing.
+  - Dual-Intent AI Behavior when Doctor 2 speaks:
+    1. IF DOCTOR ASKS A QUESTION (e.g., "Did he use steroid drops earlier?" or
+       "Was there any corneal staining?"):
+       - Grounded RAG Agent searches ONLY this event's transcripts, Rx crops,
+         and reports.
+       - Displays a concise, factual answer in <3 seconds with source citation
+         chip (`[Visit 1 • 01:15]`), OR strictly states: "Not mentioned in
+         recorded visits or uploaded reports."
+    2. IF DOCTOR STATES A REVISION (e.g., "Stop Moxifloxacin, this is viral
+       keratitis, start Refresh Tears 4 times a day"):
+       - Detects clinical override, updates the active medication/diagnosis,
+         marks Doctor 1's item as `[Revised with reason]`, and shows a subtle
+         confirmation toast ("Timeline updated: Moxifloxacin marked Revised").

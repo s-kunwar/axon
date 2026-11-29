@@ -1,0 +1,2 @@
+export const INDIAN_PHARMA_ASR_PROMPT =
+  "Hinglish medical consultation in India. Common medicines and terms: Moxifloxacin, Vigamox, Refresh Tears, Carboxymethylcellulose, Tobramycin, Fluorometholone, Augmentin, Azithral, Pan-D, Dolo 650, Montair LC, Telma, Metformin, Thyronorm, bacterial conjunctivitis, viral keratitis, corneal ulcer, purulent discharge, BID, TID, QID, SOS, khane ke baad, subah shaam.";

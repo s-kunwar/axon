@@ -1,0 +1,210 @@
+================================================================================
+FILE: 02_TECHNICAL_ARCHITECTURE_AND_CODEBASE_PLAN.txt
+PROJECT: Clinical Memory & Reasoning Ledger
+STACK: 100% Free-Tier ($0 Cost) Full-Stack Next.js + Supabase + Groq + Gemini
+================================================================================
+
+1. ZERO-COST ($0) VERIFIED TECH STACK
+--------------------------------------------------------------------------------
+- Frontend & API Routes: Next.js 15 (App Router, TypeScript, Tailwind CSS,
+  Lucide Icons) deployed on Vercel Hobby Tier ($0).
+- Authentication, Database & File Storage: Supabase Free Tier ($0)
+  - Auth: Google OAuth (built-in).
+  - Database: PostgreSQL with `pgvector` enabled (500 MB free).
+  - Storage: Private Supabase Storage buckets for audio chunks and document
+    images (1 GB free).
+- Live Subtitles + Accurate Hinglish ASR ($0):
+  - Layer 1 (0ms Live UI Preview): Browser-native Web Speech API
+    (`SpeechRecognition` / `webkitSpeechRecognition`) for instant on-screen
+    captions while recording.
+  - Layer 2 (Accurate Diarized Transcript + Timestamps): Groq Free Tier API
+    (`whisper-large-v3-turbo`) — $0 cost, 20 RPM, 2,000 requests/day, up to 8
+    hours of audio/day free, no credit card required. Receives 15-second audio
+    chunks + custom Indian pharmaceutical prompt bias.
+- Multimodal Vision + Reasoning Extraction + Doctor 2 RAG ($0):
+  - Google AI Studio Free Tier (`gemini-3.8-flash` for complex clinical
+    reasoning/RAG + `gemini-3.5-flash-lite` for fast document parsing & live
+    90-second nudge checks) — $0 cost, no billing account required, natively
+    accepts images (handwritten Rx, bills), PDFs (lab reports), and text.
+- Local Offline Cache & Client-Side Encryption ($0):
+  - Dexie.js (IndexedDB wrapper) for offline caching of the 60-second Handoff
+    Card and Active Medications.
+  - Web Crypto API (`crypto.subtle` AES-GCM 256-bit) to encrypt sensitive
+    transcript payloads and audio/image blobs before cloud storage.
+
+2. PRIVACY, ENCRYPTION & OFFLINE ARCHITECTURE
+--------------------------------------------------------------------------------
+- Hybrid Storage Boundary:
+  1. Offline Critical Cache (IndexedDB via Dexie.js):
+     Stores the lightweight `doctor_handoff_bullets`, `active_medications`, and
+     `red_flags` per event locally on the phone so Doctor 2 can always view the
+     handoff card even in zero-network hospital basements.
+  2. Encrypted Cloud Vault (Supabase):
+     Raw audio files, handwritten Rx images, full transcripts, and complete
+     Reasoning Graphs are encrypted using a user-derived WebCrypto key (stored
+     in browser local storage / derived from user session) before upload, with
+     Row-Level Security (`auth.uid() = user_id`) enforced on every Postgres table.
+  3. Zero-Retention Inference:
+     Audio chunks and images sent to Groq/Gemini API routes are processed in
+     server memory (`Next.js Route Handlers`) and never logged to disk.
+
+3. SUPABASE POSTGRESQL & PGVECTOR SCHEMA
+--------------------------------------------------------------------------------
+-- Enable vector extension for grounded Doctor 2 RAG Q&A
+create extension if not exists vector;
+
+-- 1. Independent Health Events (Directory Cards)
+create table health_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users not null,
+  title text not null,                     -- e.g., "Right Eye Infection"
+  specialty text,                          -- e.g., "Ophthalmology"
+  status text not null default 'meds_ongoing',
+  -- allowed: 'meds_ongoing' | 'revisit_scheduled' | 'resolved'
+  revisit_in_days int,
+  last_visit_at timestamptz default now(),
+  handoff_summary jsonb default '{}'::jsonb, -- Cached 60s brief + plain summary
+  created_at timestamptz default now()
+);
+
+-- 2. Clinical Episodes (A single consultation or self-debrief)
+create table clinical_episodes (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references health_events on delete cascade not null,
+  user_id uuid references auth.users not null,
+  visit_date timestamptz default now(),
+  doctor_name text,
+  clinic_location text,
+  capture_mode text not null,              -- 'live_consented' | 'post_visit_debrief'
+  audio_storage_path text,
+  encrypted_transcript jsonb,              -- Array of {start_sec, end_sec, speaker, text}
+  reasoning_graph jsonb not null,          -- Structured diagnosis, meds, differentials, red flags
+  created_at timestamptz default now()
+);
+
+-- 3. Multimodal Documents (Bound by timestamp to an Episode/Event)
+create table event_documents (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references health_events on delete cascade not null,
+  episode_id uuid references clinical_episodes on delete set null,
+  user_id uuid references auth.users not null,
+  doc_type text not null,
+  -- allowed: 'prescription' | 'lab_report' | 'doctor_note' | 'pharmacy_bill'
+  storage_path text not null,
+  extracted_data jsonb not null,           -- Meds, dosages, lab values, bounding boxes
+  captured_at timestamptz default now()
+);
+
+-- 4. Timeline Revisions ("Revised with reason" audit trail)
+create table timeline_revisions (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references health_events on delete cascade not null,
+  user_id uuid references auth.users not null,
+  target_type text not null,               -- 'diagnosis' | 'medication'
+  previous_value text not null,            -- e.g., "Moxifloxacin 0.5% QID"
+  new_value text not null,                 -- e.g., "Carboxymethylcellulose 0.5% QID"
+  revision_reason text not null,           -- e.g., "Reclassified as viral keratitis by Dr. 2"
+  revised_by text default 'Doctor 2',
+  audio_timestamp_sec int,                 -- Tap-to-verify proof
+  created_at timestamptz default now()
+);
+
+-- 5. Event-Scoped RAG Chunks (Strictly isolated per event_id)
+create table episode_chunks (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references health_events on delete cascade not null,
+  user_id uuid references auth.users not null,
+  source_type text not null,               -- 'transcript' | 'prescription' | 'lab_report' | 'revision'
+  source_ref text not null,                -- e.g., "Visit 1 [01:42]" or "Rx 29 Nov"
+  content text not null,
+  embedding vector(768)                    -- Gemini text-embedding-004 (free tier)
+);
+
+4. AI PIPELINES & STRICT ANTI-HALLUCINATION GUARDRAILS
+--------------------------------------------------------------------------------
+A. Indian Pharmacopeia ASR Biasing (Groq `whisper-large-v3-turbo`):
+   - Pass a concise `prompt` parameter to Groq Whisper containing high-frequency
+     Indian medical terms and brand names (e.g., "Hinglish medical consultation:
+     Moxifloxacin, Vigamox, Augmentin, Azithral, Pan-D, Dolo 650, keratitis,
+     conjunctivitis, corneal ulcer, BID, TID, QID, SOS") to prevent phonetic
+     mangling of Indian drug brands.
+
+B. Temporal Multimodal Fusion:
+   - Any document uploaded within +/- 120 minutes of a `clinical_episodes`
+     timestamp automatically links to that `episode_id`.
+   - `gemini-3.5-flash-lite` extracts handwritten meds/lab values and merges
+     them with the verbal transcript:
+     - Verbal transcript provides the *Rationale* ("because of purulent discharge").
+     - Handwritten Rx provides the exact *Dosage & Frequency* ("1 drop QID x 5d").
+     - Every bullet in `handoff_summary` MUST carry `evidence_ref` (`audio_sec`
+       or `doc_id`). Unanchored claims are rejected by Zod schema validation.
+
+C. Live 5-Pillar Nudge Evaluator (`gemini-3.5-flash-lite`):
+   - Runs every 45-60 seconds on the rolling transcript buffer during recording.
+   - Evaluates boolean coverage of: `[diagnosis, differentials, med_rationale,
+     recovery_timeline, red_flags]`.
+   - Returns at most ONE short, polite question suggestion (<12 words) if a
+     critical pillar is still missing.
+
+D. Doctor 2 Dual-Intent Voice Bar (`gemini-3.8-flash`):
+   - When Doctor 2 taps the mic on `/event/[id]/handoff` and speaks:
+     1. Transcribe via Groq `whisper-large-v3-turbo`.
+     2. Router classifies intent into `QUESTION` vs `REVISION` vs `BOTH`.
+     3. If `QUESTION`: Retrieve top-5 chunks filtered strictly by
+        `WHERE event_id = :event_id AND user_id = :user_id`.
+        System Prompt Rule: "Answer ONLY using the provided context chunks for
+        this patient's event. Cite [Source Ref]. NEVER guess or infer missing
+        symptoms/tests from general medical knowledge. If the answer is not in
+        the chunks, respond verbatim: 'Not recorded in previous visits or
+        uploaded reports.'"
+     4. If `REVISION`: Extract `{target_type, previous_value, new_value,
+        revision_reason}`, insert into `timeline_revisions`, and regenerate the
+        updated `handoff_summary` with the `[Revised with reason]` tag.
+
+5. REPOSITORY DIRECTORY STRUCTURE (NEXT.JS APP ROUTER)
+--------------------------------------------------------------------------------
+/src
+  /app
+    /page.tsx                          # Page 0: Minimalist Landing + Google Login
+    /dashboard/page.tsx                # Page 1: Condition Directory Cards
+    /event/[eventId]
+      /page.tsx                        # Page 2: Event Hub + Mode Toggle + Timeline
+      /record/page.tsx                 # Page 3: Consent + WakeLock + Subtitles + Nudges
+      /handoff/page.tsx                # Page 4: Doctor Handoff Card + Voice Q&A/Revision
+    /api
+      /transcribe/route.ts             # Groq whisper-large-v3-turbo chunk endpoint
+      /nudge/route.ts                  # Rolling 5-pillar check (Gemini Flash-Lite)
+      /synthesize-episode/route.ts     # Multimodal Reasoning Graph builder
+      /parse-document/route.ts         # Unified Rx/Lab/Note/Bill Vision parser
+      /doctor-voice-assist/route.ts    # Doctor 2 RAG Q&A + Live Revision router
+  /components
+    /ui                                # Calm alabaster/teal mobile primitives
+    /ModeToggle.tsx                    # Prominent [Doctor Brief | My Plain Summary]
+    /ConditionCard.tsx                 # Title + Last Visit + Status Pill
+    /DocumentUploadSheet.tsx           # Single modal with 4-type selector
+    /RevisionItemCard.tsx              # Active item + "Revised with reason" history
+    /AudioSnippetPlayer.tsx            # Plays exact [start_sec - end_sec] proof
+  /lib
+    /supabase                          # Client/server helpers + RLS queries
+    /offline-db.ts                     # Dexie.js IndexedDB offline handoff cache
+    /crypto.ts                         # WebCrypto AES-GCM encryption helpers
+    /schemas.ts                        # Strict Zod schemas enforcing evidence_ref
+    /indian-pharma-lexicon.ts          # Top Indian drug generics/brands for ASR bias
+  /hooks
+    /useAudioRecorder.ts               # MediaRecorder + WakeLock + 15s chunking
+    /useLiveSubtitles.ts               # Web Speech API + Groq reconciliation
+
+6. STEP-BY-STEP BUILD ORDER (FASTEST PATH TO WORKING DEMO)
+--------------------------------------------------------------------------------
+- Step 1: Scaffold Next.js + Tailwind + Supabase Google OAuth + `health_events`
+  table -> ship Page 0 (Landing) and Page 1 (Directory Cards).
+- Step 2: Build `/api/transcribe` (Groq Whisper) + `useAudioRecorder` with
+  Screen Wake Lock -> ship Page 3 (Record Consultation + Live Subtitles).
+- Step 3: Build `DocumentUploadSheet` + `/api/parse-document` +
+  `/api/synthesize-episode` (Gemini Free Tier) -> ship Page 2 (Event Hub with
+  the [Doctor Brief | My Plain Summary] toggle).
+- Step 4: Build Page 4 (`/handoff`) with `/api/doctor-voice-assist` (grounded
+  RAG Q&A + `timeline_revisions` "Revised with reason" updater) + Dexie.js
+  offline caching.
+- Step 5: Seed 1 realistic multi-visit demo case (e.g., Eye Infection Visit 1 ->
+  Doctor transfer -> Visit 2 handoff & live revision) for an airtight live demo.
