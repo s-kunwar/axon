@@ -2,9 +2,6 @@
 
 *A patient-controlled clinical reasoning timeline that turns fragmented consultations, prescriptions, and lab reports into a 60-second doctor handoff.*
 
-[![Free-tier prototype](https://img.shields.io/badge/%240-Free--Tier%20Prototype-6CA4DE)](#local-setup)
-[![Open Source](https://img.shields.io/badge/Open%20Source-Prototype-E2F87B?labelColor=0F172A)](#)
-
 **Your doctor's reasoning, remembered.**
 
 Axon is a mobile-first prototype for capturing the context behind a care plan—not just the diagnosis or prescription. It helps patients organize visit notes, encrypted recordings, document extracts, medication changes, and follow-up dates into a shareable timeline.
