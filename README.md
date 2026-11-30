@@ -6,7 +6,7 @@ Axon captures the verbal **why** behind prescriptions and diagnoses during outpa
 >
 > **Demo video walkthrough:**
 
-> **Prototype notice:** Axon is a prototype, not a medical device. It does not diagnose, recommend treatment, or replace a clinician. It is not for emergencies. AI summaries may be incomplete or incorrect; verify clinical details with a qualified professional. Do not enter real patient information in Judge Demo Mode.
+> **Prototype notice:** Axon is a prototype, not a medical device. It does not diagnose, recommend treatment, or replace a clinician. It is not for emergencies. AI summaries may be incomplete or incorrect; verify clinical details with a qualified professional. Do not enter real patient information in Demo Mode.
 
 ## The problem
 
@@ -57,9 +57,9 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A["Judge or user browser"] --> B["Docker container running Next.js 16 standalone on port 3000"]
+    A["User browser"] --> B["Docker container running Next.js 16 standalone on port 3000"]
     B --> C["Application pages and API routes"]
-    C --> D["Judge Demo Mode and Dexie IndexedDB in browser"]
+    C --> D["Demo Mode and Dexie IndexedDB in browser"]
     C --> E["Optional Supabase Postgres and pgvector"]
     C --> F{"AI keys configured"}
     F -->|"No"| G["Structured Key not set response"]
@@ -71,11 +71,11 @@ flowchart LR
 
 **Storage and Q&A details:** When Supabase credentials are absent, Axon uses browser IndexedDB through Dexie for clinical records. In configured Supabase mode, audio and uploaded document files are encrypted in the browser with WebCrypto AES-GCM before private Storage upload; structured clinical records and AI extracts are not end-to-end encrypted. The handoff sends assembled event and visit context to the grounded Q&A route. Although the schema stores episode chunks and embeddings, the normal handoff request does not perform vector similarity search; this README therefore does not describe that path as RAG.
 
-## Judge Quick-Start & Verification Guide
+## Quick-Start & Verification Guide
 
 ### Zero-configuration Docker startup
 
-No `.env` file and no secret API keys are required to build, start, or explore the default Judge Demo Mode. The app builds with missing keys, and AI routes return structured “Key not set” responses instead of attempting provider calls.
+No `.env` file and no secret API keys are required to build, start, or explore the default Demo Mode. The app builds with missing keys, and AI routes return structured “Key not set” responses instead of attempting provider calls.
 
 ```bash
 git clone https://github.com/s-kunwar/axon.git
@@ -95,7 +95,7 @@ Open [http://localhost:3000](http://localhost:3000). The interface is mobile-fir
 
 The sample profile includes a Penicillin allergy. The seed data is illustrative and fictional; it is not medical advice or a real patient record.
 
-### Four-step judge walkthrough
+### Four-step walkthrough
 
 1. Open `/` and select **Launch Live Demo** to enter `/dashboard`.
 2. Open one of the three events. Switch between **Doctor Brief** and **Plain Summary**, and open the attached prescription, lab report, or consultation to inspect its seeded details. The current button labels are **Doctor Brief** and **Plain Summary**.
