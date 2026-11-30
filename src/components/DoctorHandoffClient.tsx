@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import RevisionItemCard, { type RevisionItem } from "@/components/RevisionItemCard";
+import KeyNotSetNotice from "@/components/KeyNotSetNotice";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import { asGraph, loadClinicSnapshot, mirrorHandoffOffline, saveRevision, type ClinicSnapshot } from "@/lib/data-store";
 import { formatEventStatus, formatReviewCountdown } from "@/lib/schemas";
@@ -135,6 +136,7 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyNotSet, setKeyNotSet] = useState(false);
   const [recording, setRecording] = useState(false);
   const [speechSupported] = useState(() => Boolean(getSpeechRecognitionConstructor()));
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -289,12 +291,18 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
         }),
       });
       const payload = await response.json() as {
+        keyNotSet?: boolean;
         error?: string;
         intent?: Intent;
         answer?: string;
         citations?: string[];
         revision?: RevisionPayload | null;
       };
+      if (payload.keyNotSet) {
+        setKeyNotSet(true);
+        setQueryText("");
+        return;
+      }
       if (!response.ok) throw new Error(payload.error ?? "Doctor assist is unavailable.");
 
       const revision = payload.revision ?? null;
@@ -336,7 +344,11 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
       form.append("audio", blob, "doctor-2-utterance.webm");
       form.append("offsetSec", "0");
       const response = await fetch("/api/transcribe", { method: "POST", body: form });
-      const payload = await response.json() as { error?: string; segments?: { text: string }[] };
+      const payload = await response.json() as { keyNotSet?: boolean; error?: string; segments?: { text: string }[] };
+      if (payload.keyNotSet) {
+        setKeyNotSet(true);
+        return;
+      }
       if (!response.ok) throw new Error(payload.error ?? "Transcription failed.");
       const transcript = (payload.segments ?? []).map((segment) => segment.text).join(" ").trim();
       if (!transcript) throw new Error("No speech was detected. Please try again or type your question.");
@@ -443,6 +455,7 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
       </header>
 
       <div className="flex-1 space-y-4 px-4 py-4">
+        {keyNotSet && <KeyNotSetNotice />}
         <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold">Patient safety strip</h2>

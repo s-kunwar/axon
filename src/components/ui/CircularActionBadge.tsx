@@ -24,7 +24,7 @@ export default function CircularActionBadge({
       aria-label={ariaLabel}
       className="group relative grid h-24 w-24 place-items-center rounded-full bg-[#E2F87B] text-[#0F172A] shadow-lg transition duration-200 hover:bg-[#D4EE5E] hover:shadow-xl active:scale-95 disabled:cursor-wait disabled:opacity-80"
     >
-      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full origin-center animate-[spin_24s_linear_infinite]" aria-hidden="true">
+      <svg width={100} height={100} viewBox="0 0 100 100" className="absolute inset-0 h-full w-full origin-center animate-[spin_24s_linear_infinite]" aria-hidden="true">
         <defs>
           <path
             id={pathId}

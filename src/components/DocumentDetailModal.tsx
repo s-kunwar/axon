@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { DEMO_MODE } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE } from "@/lib/demo-config";
 import { decryptBinaryBlob } from "@/lib/crypto";
 
 export interface EventDocumentRecord {
@@ -60,7 +60,7 @@ export default function DocumentDetailModal({
     let active = true;
     let objectUrl: string | null = null;
 
-    if (DEMO_MODE) {
+    if (LOCAL_DATA_MODE) {
       void Promise.resolve().then(() => {
         if (active) {
           setFileState({

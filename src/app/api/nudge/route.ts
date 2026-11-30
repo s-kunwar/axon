@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { GEMINI_FAST_MODEL, generateGeminiWithFallback } from "@/lib/ai-config";
+import { GEMINI_FAST_MODEL, generateGeminiWithFallback, hasGeminiKey } from "@/lib/ai-config";
 // [PROD_AUTH] import { createClient } from "@/lib/supabase/server";
 // [PROD_AUTH] import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 
@@ -25,6 +25,15 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!hasGeminiKey()) {
+    return NextResponse.json({
+      keyNotSet: true,
+      message: "Key not set: GEMINI_API_KEY is not configured.",
+      pillars: null,
+      nudge: null,
+    });
+  }
+
   // [PROD_AUTH] Demo requests execute without a live session; production restores this check.
   // const supabase = await createClient();
   // const { data: { user } } = await supabase.auth.getUser();

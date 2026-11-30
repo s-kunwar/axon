@@ -1,11 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DEMO_MODE } from "@/lib/demo-config";
+const hasSupabaseEnv = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim(),
+);
 // [PROD_AUTH_START]
 // import { createServerClient } from "@supabase/ssr";
 // [PROD_AUTH_END]
 
 export async function updateSession(request: NextRequest) {
-  if (DEMO_MODE) {
+  if (DEMO_MODE || !hasSupabaseEnv) {
     return NextResponse.next({ request });
   }
 

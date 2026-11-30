@@ -7,9 +7,10 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { decryptBinaryBlob, decryptJsonPayload } from "@/lib/crypto";
 import { formatReviewCountdown } from "@/lib/schemas";
-import { DEMO_MODE } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE } from "@/lib/demo-config";
 import { updateMedicationStatus as persistMedicationStatus } from "@/lib/data-store";
 import type { VisitType } from "@/types/clinical";
+import KeyNotSetNotice from "@/components/KeyNotSetNotice";
 
 type MedicationStatus = "taking_now" | "completed" | "stopped_side_effects" | "replaced_by_doctor";
 
@@ -88,10 +89,11 @@ export default function EpisodeDetailClient({
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyNotSet, setKeyNotSet] = useState(false);
   const [savingMedication, setSavingMedication] = useState<number | null>(null);
 
   async function getSegments() {
-    if (!episode.encrypted_transcript || DEMO_MODE) return seedSegments;
+    if (!episode.encrypted_transcript || LOCAL_DATA_MODE) return seedSegments;
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) throw new Error("Your session expired.");
@@ -101,20 +103,25 @@ export default function EpisodeDetailClient({
   async function analyze() {
     setLoading(true);
     setError(null);
+    setKeyNotSet(false);
     try {
       const decryptedSegments = await getSegments();
       setSegments(decryptedSegments);
-      if (DEMO_MODE) return;
+      if (LOCAL_DATA_MODE) return;
       const response = await fetch("/api/synthesize-episode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId, episodeId, segments: decryptedSegments }),
       });
+      const result = await response.json() as { keyNotSet?: boolean; error?: string; reasoningGraph?: ReasoningGraph };
+      if (result.keyNotSet) {
+        setKeyNotSet(true);
+        return;
+      }
       if (!response.ok) {
-        const result = await response.json() as { error?: string };
         throw new Error(result.error ?? "Failed to synthesize clinical summary");
       }
-      const result = await response.json() as { reasoningGraph: ReasoningGraph };
+      if (!result.reasoningGraph) throw new Error("The clinical summary response was incomplete.");
       setGraph(result.reasoningGraph);
     } catch (analysisError) {
       setError(analysisError instanceof Error ? analysisError.message : "Analysis failed.");
@@ -262,6 +269,7 @@ export default function EpisodeDetailClient({
           {loading ? <LoaderCircle className="animate-spin" size={17} /> : <Play size={17} />}
           Re-analyze Consultation
         </button>
+        {keyNotSet && <KeyNotSetNotice />}
         {error && <p className="rounded-2xl border border-[#FECACA] bg-white p-4 text-xs text-[#991B1B] shadow-sm" role="alert">{error}</p>}
         {reviewCountdown && (
           <p className="inline-flex items-center rounded-full bg-[#FEF3C7] px-3 py-1.5 text-xs font-semibold text-[#92400E]">

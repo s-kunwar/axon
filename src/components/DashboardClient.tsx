@@ -8,7 +8,7 @@ import NewEventModal from "@/components/NewEventModal";
 import PatientProfileSheet from "@/components/PatientProfileSheet";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import { createClient } from "@/lib/supabase/client";
-import { DEMO_MODE, DEMO_USER_NAME } from "@/lib/demo-config";
+import { DEMO_USER_NAME, LOCAL_DATA_MODE } from "@/lib/demo-config";
 import {
   createEvent,
   loadClinicSnapshot,
@@ -57,11 +57,11 @@ export default function DashboardClient() {
   }
 
   async function signOut() {
-    if (!DEMO_MODE) await createClient().auth.signOut();
+    if (!LOCAL_DATA_MODE) await createClient().auth.signOut();
     router.push("/");
   }
 
-  const firstName = DEMO_MODE
+  const firstName = LOCAL_DATA_MODE
     ? DEMO_USER_NAME
     : snapshot?.profile?.full_name?.split(" ")[0] || "there";
 
@@ -78,7 +78,7 @@ export default function DashboardClient() {
             <span className="flex h-8 items-center gap-1.5 rounded-full border border-white/20 bg-white/20 px-2.5 text-[10px] font-semibold text-white backdrop-blur-md">
               <Wifi size={12} /> Offline Ready
             </span>
-            {DEMO_MODE && (
+            {LOCAL_DATA_MODE && (
               <button
                 type="button"
                 onClick={() => void resetData()}
@@ -88,7 +88,7 @@ export default function DashboardClient() {
                 <RotateCcw size={12} /> {resetting ? "Resetting…" : "Reset Demo Data"}
               </button>
             )}
-            {!DEMO_MODE && (
+            {!LOCAL_DATA_MODE && (
               <button type="button" onClick={() => void signOut()} className="grid h-9 w-9 place-items-center rounded-full bg-white/20 text-white transition hover:bg-white/30" aria-label="Sign out">
                 <LogOut size={16} />
               </button>
@@ -100,7 +100,7 @@ export default function DashboardClient() {
           <p className="mt-2 text-sm text-white/85">Your Health Timelines</p>
           <PatientProfileSheet
             profile={snapshot?.profile ?? null}
-            fullName={snapshot?.profile?.full_name ?? (DEMO_MODE ? DEMO_USER_NAME : null)}
+            fullName={snapshot?.profile?.full_name ?? (LOCAL_DATA_MODE ? DEMO_USER_NAME : null)}
             saveProfile={savePatientProfile}
           />
         </div>

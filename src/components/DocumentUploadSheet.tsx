@@ -4,10 +4,11 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { FileText, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 import { saveEventDocument } from "@/lib/data-store";
 import { encryptBinaryBlob } from "@/lib/crypto";
 import type { EventDocument } from "@/types/clinical";
+import KeyNotSetNotice from "@/components/KeyNotSetNotice";
 
 type DocType = "prescription" | "lab_report" | "doctor_note" | "pharmacy_bill";
 
@@ -44,6 +45,7 @@ export default function DocumentUploadSheet({
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [keyNotSet, setKeyNotSet] = useState(false);
   const [doctorName, setDoctorName] = useState(defaultDoctorName ?? "");
   const [clinicLocation, setClinicLocation] = useState(defaultClinicLocation ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +61,7 @@ export default function DocumentUploadSheet({
     setError(null);
     setProgress(null);
     setSuccessMessage(null);
+    setKeyNotSet(false);
     setFile(null);
     setPreview(null);
     onClose?.();
@@ -104,6 +107,7 @@ export default function DocumentUploadSheet({
     if (!selected) return;
     setFile(selected);
     setError(null);
+    setKeyNotSet(false);
     setPreview(URL.createObjectURL(selected));
   }
 
@@ -114,7 +118,7 @@ export default function DocumentUploadSheet({
     }
     setError(null);
     try {
-      if (DEMO_MODE) {
+      if (LOCAL_DATA_MODE) {
         setProgress("Saving demo document...");
         const blob = await compressImage(file);
         const mimeType = file.type === "application/pdf" ? "application/pdf" : blob.type || file.type;
@@ -175,12 +179,20 @@ export default function DocumentUploadSheet({
         }),
       });
       const parseResult = await response.json() as {
+        keyNotSet?: boolean;
         error?: string;
         document?: {
           doctor_name?: string | null;
           clinic_location?: string | null;
         };
       };
+      if (parseResult.keyNotSet) {
+        setKeyNotSet(true);
+        const { error: cleanupError } = await supabase.storage.from("clinical-vault").remove([storagePath]);
+        if (cleanupError) throw new Error("AI is not configured, and the encrypted upload could not be removed from storage.");
+        setProgress(null);
+        return;
+      }
       if (!response.ok) {
         throw new Error(parseResult.error ?? "The document could not be read.");
       }
@@ -204,8 +216,10 @@ export default function DocumentUploadSheet({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ eventId, episodeId, segments: [] }),
         });
-        if (!synthesisResponse.ok) {
-          const synthesisResult = await synthesisResponse.json() as { error?: string };
+        const synthesisResult = await synthesisResponse.json() as { keyNotSet?: boolean; error?: string };
+        if (synthesisResult.keyNotSet) {
+          setKeyNotSet(true);
+        } else if (!synthesisResponse.ok) {
           throw new Error(synthesisResult.error ?? "The document was saved, but the consultation summary could not be refreshed.");
         }
       }
@@ -289,6 +303,7 @@ export default function DocumentUploadSheet({
             )}
           </button>
           {progress && <p className="flex items-center gap-2 text-xs font-bold text-[#0F766E]"><LoaderCircle className="animate-spin" size={14} />{progress}</p>}
+          {keyNotSet && <KeyNotSetNotice />}
           {error && <p className="text-sm text-[#991B1B]" role="alert">{error}</p>}
           {successMessage && <p className="rounded-xl bg-[#DCFCE7] p-3 text-xs font-semibold leading-5 text-[#166534]" role="status">{successMessage}</p>}
         </div>

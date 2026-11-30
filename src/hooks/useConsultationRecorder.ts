@@ -69,6 +69,7 @@ export function useConsultationRecorder() {
   const [activeNudge, setActiveNudge] = useState<ActiveNudge | null>(null);
   const [isProcessingChunk, setIsProcessingChunk] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyNotice, setKeyNotice] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [fastChunkFallback, setFastChunkFallback] = useState(false);
@@ -108,7 +109,11 @@ export function useConsultationRecorder() {
       form.set("offsetSec", String(offsetSec));
       const response = await fetch("/api/transcribe", { method: "POST", body: form });
       if (!response.ok) throw new Error("Chunk transcription failed");
-      const data = await response.json() as { segments: TranscriptSegment[] };
+      const data = await response.json() as { keyNotSet?: boolean; segments: TranscriptSegment[] };
+      if (data.keyNotSet) {
+        setKeyNotice(true);
+        return;
+      }
       if (data.segments.length) {
         segmentsRef.current = [...segmentsRef.current, ...data.segments]
           .sort((left, right) => left.start_sec - right.start_sec);
@@ -144,7 +149,11 @@ export function useConsultationRecorder() {
         }),
       });
       if (!response.ok) throw new Error("Nudge check unavailable");
-      const data = await response.json() as { pillars: PillarCoverage; nudge: ActiveNudge | null };
+      const data = await response.json() as { keyNotSet?: boolean; pillars: PillarCoverage | null; nudge: ActiveNudge | null };
+      if (data.keyNotSet || !data.pillars) {
+        if (data.keyNotSet) setKeyNotice(true);
+        return;
+      }
       setPillars(data.pillars);
       setActiveNudge(data.nudge);
       nudgeWordsRef.current = 0;
@@ -181,6 +190,7 @@ export function useConsultationRecorder() {
 
   const startRecording = useCallback(async (mode: CaptureMode) => {
     setError(null);
+    setKeyNotice(false);
     setElapsedSeconds(0);
     stoppedRef.current = false;
     pausedRef.current = false;
@@ -421,6 +431,7 @@ export function useConsultationRecorder() {
     activeNudge,
     isProcessingChunk,
     error,
+    keyNotice,
     isPaused,
     audioLevel,
     fastChunkFallback,

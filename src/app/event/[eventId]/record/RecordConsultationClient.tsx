@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, LoaderCircle, Mic, Pause, Play, X } from "lucide-react";
+import { ArrowLeft, Check, LoaderCircle, Mic, Pause, Play, X, FileText } from "lucide-react";
 import { useState } from "react";
 import { useConsultationRecorder, type CaptureMode, type Pillar } from "@/hooks/useConsultationRecorder";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { createClient } from "@/lib/supabase/client";
 import { encryptBinaryBlob, encryptJsonPayload } from "@/lib/crypto";
-import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 import { saveClinicalEpisode } from "@/lib/data-store";
 import type { ClinicalEpisode } from "@/types/clinical";
+import KeyNotSetNotice from "@/components/KeyNotSetNotice";
 import OrganicSquircleCard from "@/components/ui/OrganicSquircleCard";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import type { VisitType } from "@/types/clinical";
@@ -43,9 +44,13 @@ export default function RecordConsultationClient({
   const [doctorName, setDoctorName] = useState(initialDoctorName ?? "");
   const [clinicLocation, setClinicLocation] = useState(initialClinicLocation ?? "");
   const [visitType, setVisitType] = useState<VisitType>("first_visit");
+  const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+  const [quickNote, setQuickNote] = useState("");
   const active = phase === "active";
   const wake = useWakeLock(active);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [keyNotSet, setKeyNotSet] = useState(false);
+  const [aiProcessingMessage, setAiProcessingMessage] = useState<string | null>(null);
 
   const minutes = Math.floor(recorder.elapsedSeconds / 60).toString().padStart(2, "0");
   const seconds = (recorder.elapsedSeconds % 60).toString().padStart(2, "0");
@@ -62,7 +67,7 @@ export default function RecordConsultationClient({
     try {
       const finalized = await recorder.stopAndFinalize();
 
-      if (DEMO_MODE) {
+      if (LOCAL_DATA_MODE) {
         const now = new Date().toISOString();
         const episode: ClinicalEpisode = {
           id: crypto.randomUUID(),
@@ -133,15 +138,18 @@ export default function RecordConsultationClient({
       }).select("id").single();
       if (insertError) throw new Error("The consultation could not be saved.");
 
-      await fetch("/api/synthesize-episode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventId,
-          episodeId: episode.id,
-          segments: finalized.segments,
-        }),
-      }).catch(() => undefined);
+      try {
+        const synthesisResponse = await fetch("/api/synthesize-episode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventId, episodeId: episode.id, segments: finalized.segments }),
+        });
+        const synthesisResult = await synthesisResponse.json() as { keyNotSet?: boolean; error?: string };
+        if (synthesisResult.keyNotSet) setKeyNotSet(true);
+        else if (!synthesisResponse.ok) setAiProcessingMessage(synthesisResult.error ?? "AI synthesis could not complete.");
+      } catch {
+        setAiProcessingMessage("The consultation was saved, but AI synthesis could not be reached.");
+      }
 
       const { error: updateError } = await supabase
         .from("health_events")
@@ -153,6 +161,98 @@ export default function RecordConsultationClient({
     } catch (finishError) {
       setSaveError(finishError instanceof Error ? finishError.message : "The consultation could not be saved.");
       setPhase("active");
+    }
+  }
+
+  async function saveQuickNote() {
+    const text = quickNote.trim();
+    if (!text) {
+      setSaveError("Enter or dictate a consultation note first.");
+      return;
+    }
+
+    setPhase("saving");
+    setSaveError(null);
+    setKeyNotSet(false);
+    setAiProcessingMessage(null);
+    const now = new Date().toISOString();
+    const segments = [{ start_sec: 0, end_sec: 0, text }];
+    const reasoningGraph = {
+      doctor_name: doctorName.trim() || null,
+      clinic_location: clinicLocation.trim() || null,
+      symptom_timeline: text,
+      transcript_segments: segments,
+      working_diagnosis: {
+        claim: "Not recorded in previous visits or uploaded reports.",
+        certainty: "provisional",
+        evidence_ref: { type: "audio", start_sec: null, end_sec: null, quote: "" },
+      },
+      differentials_ruled_out: [],
+      medications: [],
+      investigations_ordered: [],
+      recovery_timeline: "",
+      red_flags: [],
+      patient_plain_summary: {
+        overview: "Re-analyze this consultation to build a plain-language summary.",
+        jargon_decoded: [],
+        medication_guide: [],
+        when_to_return: "",
+      },
+      doctor_handoff_bullets: [],
+    };
+
+    try {
+      if (LOCAL_DATA_MODE) {
+        const episode: ClinicalEpisode = {
+          id: crypto.randomUUID(),
+          event_id: eventId,
+          user_id: DEMO_USER_ID,
+          visit_date: now,
+          visit_type: visitType,
+          doctor_name: doctorName.trim() || null,
+          clinic_location: clinicLocation.trim() || null,
+          capture_mode: "post_visit_debrief",
+          audio_storage_path: null,
+          encrypted_transcript: null,
+          reasoning_graph: reasoningGraph,
+          created_at: now,
+        };
+        await saveClinicalEpisode(episode, { doctor_handoff_bullets: [] });
+      } else {
+        const supabase = createClient();
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError || !userData.user) throw new Error("Your session expired. Please sign in again.");
+        const encryptedTranscript = await encryptJsonPayload(segments, userData.user.id);
+        const { data: episode, error: insertError } = await supabase.from("clinical_episodes").insert({
+          event_id: eventId,
+          user_id: userData.user.id,
+          capture_mode: "post_visit_debrief",
+          visit_type: visitType,
+          doctor_name: doctorName.trim() || null,
+          clinic_location: clinicLocation.trim() || null,
+          audio_storage_path: null,
+          encrypted_transcript: encryptedTranscript,
+          reasoning_graph: reasoningGraph,
+        }).select("id").single();
+        if (insertError) throw new Error("The consultation note could not be saved.");
+
+        try {
+          const synthesisResponse = await fetch("/api/synthesize-episode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventId, episodeId: episode.id, segments }),
+          });
+          const synthesisResult = await synthesisResponse.json() as { keyNotSet?: boolean; error?: string };
+          if (synthesisResult.keyNotSet) setKeyNotSet(true);
+          else if (!synthesisResponse.ok) setAiProcessingMessage(synthesisResult.error ?? "AI synthesis could not complete.");
+        } catch {
+          setAiProcessingMessage("The consultation note was saved, but AI synthesis could not be reached.");
+        }
+      }
+      setPhase("complete");
+    } catch (noteError) {
+      setSaveError(noteError instanceof Error ? noteError.message : "The consultation note could not be saved.");
+      setPhase("gate");
     }
   }
 
@@ -212,6 +312,37 @@ export default function RecordConsultationClient({
                 ))}
               </div>
             </fieldset>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => setQuickNoteOpen((open) => !open)}
+                aria-expanded={quickNoteOpen}
+                className="flex min-h-11 w-full items-center justify-between rounded-xl border border-[#D7E4F1] bg-[#F8FBFE] px-3 text-left text-xs font-semibold text-[#397BB8]"
+              >
+                <span className="flex items-center gap-2"><FileText size={15} /> Quick Dictation / Wispr Flow Text Note</span>
+                <span>{quickNoteOpen ? "−" : "+"}</span>
+              </button>
+              {quickNoteOpen && (
+                <div className="mt-3 space-y-3">
+                  <textarea
+                    value={quickNote}
+                    onChange={(event) => setQuickNote(event.target.value)}
+                    placeholder="Type or dictate the doctor's explanation, diagnosis, medicines, and follow-up plan."
+                    rows={5}
+                    className="w-full resize-y rounded-xl border border-[#D7E4F1] bg-white p-3 text-sm leading-6 outline-none focus:border-[#6CA4DE]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void saveQuickNote()}
+                    disabled={!quickNote.trim()}
+                    className="h-11 w-full rounded-xl bg-[#E2F87B] text-sm font-semibold text-[#0F172A] disabled:opacity-50"
+                  >
+                    Save Text Note Without Recording
+                  </button>
+                </div>
+              )}
+              {saveError && <p className="mt-2 text-xs text-[#991B1B]" role="alert">{saveError}</p>}
+            </div>
           </OrganicSquircleCard>
 
           <div className="mt-5 space-y-3">
@@ -249,6 +380,8 @@ export default function RecordConsultationClient({
           <h1 className="mt-4 text-xl font-bold">Consultation Saved &amp; Encrypted</h1>
           <p className="mt-2 text-sm text-[#475569]">Your conversation is now attached to this health event.</p>
         </div>
+        {(keyNotSet || recorder.keyNotice) && <div className="mt-4"><KeyNotSetNotice /></div>}
+        {aiProcessingMessage && <p className="mt-4 rounded-2xl border border-[#F6D782] bg-[#FFFBEB] p-3 text-xs leading-5 text-[#92400E]" role="status">{aiProcessingMessage}</p>}
         <div className="mt-5 space-y-3">
           <button onClick={() => router.push(`/event/${eventId}?upload=true`)} className="h-[52px] w-full rounded-2xl bg-[#E2F87B] text-[15px] font-semibold text-[#0F172A]">
             Snap Prescription or Report Now
@@ -285,6 +418,7 @@ export default function RecordConsultationClient({
           Summarize what the doctor diagnosed, prescribed, and warned you to watch for.
         </p>
       )}
+      {recorder.keyNotice && <div className="mx-5 mt-3"><KeyNotSetNotice /></div>}
 
       <div className="mt-4 flex gap-1.5 overflow-x-auto px-5 pb-1">
         {pillars.map((pillar) => (

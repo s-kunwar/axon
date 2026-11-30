@@ -21,6 +21,8 @@ export default function MedicalIllustration3D({
   return (
     <svg
       aria-hidden="true"
+      width={360}
+      height={280}
       viewBox="0 0 360 280"
       fill="none"
       className={className}

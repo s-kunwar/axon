@@ -1,4 +1,4 @@
-import { DEMO_MODE, DEMO_USER_ID, DEMO_USER_NAME } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE, DEMO_USER_ID, DEMO_USER_NAME } from "@/lib/demo-config";
 import { getAxonDb, isOfflineCacheAvailable } from "@/lib/offline-db";
 import type {
   ClinicalEpisode,
@@ -466,7 +466,7 @@ async function writeSeed() {
 }
 
 export async function ensureDemoSeeded(): Promise<void> {
-  if (!DEMO_MODE || !isOfflineCacheAvailable()) return;
+  if (!LOCAL_DATA_MODE || !isOfflineCacheAvailable()) return;
   if (!seedPromise) {
     seedPromise = (async () => {
       const db = getAxonDb();
@@ -496,5 +496,5 @@ export async function resetDemoData(): Promise<void> {
     db.timeline_revisions.clear(),
   ]);
   seedPromise = null;
-  if (DEMO_MODE) await ensureDemoSeeded();
+  if (LOCAL_DATA_MODE) await ensureDemoSeeded();
 }

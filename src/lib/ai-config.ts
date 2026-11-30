@@ -4,11 +4,20 @@ export const GROQ_ASR_MODEL = "whisper-large-v3-turbo";
 export const GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_REASONING_MODEL = "gemini-3.5-flash";
 
+export function hasGeminiKey(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY?.trim());
+}
+
+export function hasGroqKey(): boolean {
+  return Boolean(process.env.GROQ_API_KEY?.trim());
+}
+
 type GenerateParams = Parameters<GoogleGenAI["models"]["generateContent"]>[0];
 
 export async function generateGeminiWithFallback(
   params: Omit<GenerateParams, "model"> & { model?: string },
 ) {
+  if (!hasGeminiKey()) throw new Error("Key not set: GEMINI_API_KEY is not configured.");
   const primary = params.model ?? GEMINI_REASONING_MODEL;
   const models = [...new Set([
     primary,
@@ -17,7 +26,7 @@ export async function generateGeminiWithFallback(
     "gemini-2.5-flash",
   ])];
   const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY!,
+    apiKey: process.env.GEMINI_API_KEY!.trim(),
     httpOptions: { apiVersion: "v1beta" },
   });
   let lastError: unknown;
@@ -56,8 +65,9 @@ export async function generateGeminiWithFallback(
 }
 
 export function createGeminiClient() {
+  if (!hasGeminiKey()) throw new Error("Key not set: GEMINI_API_KEY is not configured.");
   return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY!,
+    apiKey: process.env.GEMINI_API_KEY!.trim(),
     httpOptions: { apiVersion: "v1beta" },
   });
 }

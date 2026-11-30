@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 // [PROD_AUTH] import { createClient } from "@/lib/supabase/client";
 import CircularActionBadge from "@/components/ui/CircularActionBadge";
-import { DEMO_MODE } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE } from "@/lib/demo-config";
 
 export default function GoogleSignInButton() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function GoogleSignInButton() {
     // if (authError) setError(authError.message);
     // return;
     try {
-      if (!DEMO_MODE) throw new Error("Enable the [PROD_AUTH] block to use Google sign-in.");
+      if (!LOCAL_DATA_MODE) throw new Error("Enable the [PROD_AUTH] block to use Google sign-in.");
       router.push("/dashboard");
     } catch (signInError) {
       setError(signInError instanceof Error ? signInError.message : "Unable to start the demo.");

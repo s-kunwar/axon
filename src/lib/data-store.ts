@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+import { LOCAL_DATA_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 import { ensureDemoSeeded, resetDemoData } from "@/lib/demo-seed";
 import { getAxonDb, isOfflineCacheAvailable } from "@/lib/offline-db";
 import {
@@ -212,7 +212,7 @@ function byNewest<T>(rows: T[], field: string): T[] {
 }
 
 export async function getCurrentUserId(): Promise<string> {
-  if (DEMO_MODE) return DEMO_USER_ID;
+  if (LOCAL_DATA_MODE) return DEMO_USER_ID;
   const supabase = createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Your session expired. Please sign in again.");
@@ -220,7 +220,7 @@ export async function getCurrentUserId(): Promise<string> {
 }
 
 export async function loadClinicSnapshot(): Promise<ClinicSnapshot> {
-  if (DEMO_MODE) {
+  if (LOCAL_DATA_MODE) {
     await ensureDemoSeeded();
     if (!isOfflineCacheAvailable()) {
       return { profile: null, events: [], episodes: [], documents: [], revisions: [] };
@@ -305,7 +305,7 @@ export async function createEvent(input: NewHealthEventInput): Promise<{ ok: tru
     created_at: now,
   };
 
-  if (DEMO_MODE) {
+  if (LOCAL_DATA_MODE) {
     if (!isOfflineCacheAvailable()) return { ok: false, error: "Offline storage is unavailable." };
     await ensureDemoSeeded();
     await getAxonDb().health_events.put(record);
@@ -349,7 +349,7 @@ export async function savePatientProfile(input: PatientProfileInput): Promise<{ 
     updated_at: new Date().toISOString(),
   };
 
-  if (DEMO_MODE) {
+  if (LOCAL_DATA_MODE) {
     if (!isOfflineCacheAvailable()) return { ok: false, error: "Offline storage is unavailable." };
     await ensureDemoSeeded();
     await getAxonDb().patient_profiles.put(record);
@@ -383,7 +383,7 @@ export async function saveRevision(input: RevisionInput): Promise<void> {
     created_at: new Date().toISOString(),
   };
 
-  if (!DEMO_MODE) {
+  if (!LOCAL_DATA_MODE) {
     const response = await fetch("/api/sync-event-state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -474,7 +474,7 @@ export async function saveRevision(input: RevisionInput): Promise<void> {
 }
 
 export async function updateEventState(eventId: string, patch: EventStatePatch): Promise<void> {
-  if (!DEMO_MODE) {
+  if (!LOCAL_DATA_MODE) {
     const response = await fetch("/api/sync-event-state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -510,7 +510,7 @@ export async function updateEventState(eventId: string, patch: EventStatePatch):
 
 export async function updateMedicationStatus(input: MedicationStatusInput): Promise<void> {
   const userId = await getCurrentUserId();
-  if (!DEMO_MODE) {
+  if (!LOCAL_DATA_MODE) {
     const response = await fetch("/api/sync-event-state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -590,12 +590,12 @@ export async function mirrorHandoffOffline(
 }
 
 export async function saveEventDocument(document: EventDocument): Promise<void> {
-  if (!DEMO_MODE || !isOfflineCacheAvailable()) return;
+  if (!LOCAL_DATA_MODE || !isOfflineCacheAvailable()) return;
   await getAxonDb().event_documents.put(document);
 }
 
 export async function saveClinicalEpisode(episode: ClinicalEpisode, handoffSummary?: Record<string, unknown>): Promise<void> {
-  if (!DEMO_MODE || !isOfflineCacheAvailable()) return;
+  if (!LOCAL_DATA_MODE || !isOfflineCacheAvailable()) return;
   const db = getAxonDb();
   await db.clinical_episodes.put(episode);
   const event = await db.health_events.get(episode.event_id);

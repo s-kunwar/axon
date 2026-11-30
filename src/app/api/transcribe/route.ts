@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
-import { GROQ_ASR_MODEL } from "@/lib/ai-config";
+import { GROQ_ASR_MODEL, hasGroqKey } from "@/lib/ai-config";
 import { INDIAN_PHARMA_ASR_PROMPT } from "@/lib/indian-pharma-lexicon";
 // [PROD_AUTH] import { createClient } from "@/lib/supabase/server";
 // [PROD_AUTH] import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
@@ -14,6 +14,14 @@ const silenceHallucinations = new Set([
 ]);
 
 export async function POST(request: Request) {
+  if (!hasGroqKey()) {
+    return NextResponse.json({
+      keyNotSet: true,
+      message: "Key not set: GROQ_API_KEY is not configured. Add it in .env to enable live audio transcription.",
+      segments: [],
+    });
+  }
+
   // [PROD_AUTH] Demo requests execute without a live session; production restores this check.
   // const supabase = await createClient();
   // const { data: { user } } = await supabase.auth.getUser();
@@ -32,7 +40,7 @@ export async function POST(request: Request) {
     }
     if (audio.size <= 500) return NextResponse.json({ segments: [] });
 
-    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY!.trim() });
     const result = await groq.audio.transcriptions.create({
       file: audio,
       model: GROQ_ASR_MODEL,

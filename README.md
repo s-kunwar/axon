@@ -1,200 +1,218 @@
-# Axon
+# Axon — The Patient's Clinical Reasoning Timeline
 
-*A patient-controlled clinical reasoning timeline that turns fragmented consultations, prescriptions, and lab reports into a 60-second doctor handoff.*
+Axon captures the verbal **why** behind prescriptions and diagnoses during outpatient visits, then turns clinical language into a clearer patient summary. It gives the next clinician a grounded 60-second handoff with voice or text Q&A and a timeline that records plan changes as **Revised with reason**.
 
-**Your doctor's reasoning, remembered.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Docker Ready](https://img.shields.io/badge/Docker-ready%20on%20port%203000-2496ED?logo=docker&logoColor=white)](#judge-quick-start--verification-guide)
+[![Zero-Env Judge Demo](https://img.shields.io/badge/Judge%20Demo-zero--env-success)](#judge-quick-start--verification-guide)
+[![Next.js 16 + TypeScript](https://img.shields.io/badge/Next.js-16.4.6%20%2B%20TypeScript-000000?logo=next.js)](#architecture)
 
-> **Prototype notice:** Axon is not a medical device and does not provide diagnosis or treatment advice. It is not for emergencies. AI-generated summaries can be incomplete or incorrect; check them with a qualified clinician. A free-tier cost target depends on provider quotas and availability and is not guaranteed.
+> **Live demo:** Not provided yet — [add a live demo URL](#).
+>
+> **Demo video walkthrough:** Not provided yet — [add a video URL](#).
+
+> **Prototype notice:** Axon is a prototype, not a medical device. It does not diagnose, recommend treatment, or replace a clinician. It is not for emergencies. AI summaries may be incomplete or incorrect; verify clinical details with a qualified professional. Do not enter real patient information in Judge Demo Mode.
 
 ## The problem
 
-Patients often become the memory bridge between disconnected doctors. Doctor 1 may transfer or be unavailable. Doctor 2 may only see a paper prescription, without knowing **why** Doctor 1 chose that medicine, which alternatives were considered, or what warning signs were discussed.
+Patients often become the memory bridge between disconnected doctors. Doctor 1 may transfer or be unavailable; Doctor 2 may receive only a paper prescription and not know why Doctor 1 chose that medicine, which alternatives were considered, or what warning signs were explained.
 
-In busy Indian outpatient settings, a short visit—often designed around a 2–6 minute window—can include a fast verbal explanation in English, Hindi, or Hinglish. Important details are easy to forget within days. That documentation gap can mean repeated tests, conflicting prescriptions, and patients having to reconstruct their own medical history from memory.
+In busy Indian outpatient settings, consultations may last only a few minutes. Verbal explanations in English, Hindi, or Hinglish can be forgotten within days, leaving patients to reconstruct their history and contributing to repeated tests or conflicting prescriptions.
 
-Axon is designed around that patient-held context: what was said, what was written, what changed later, and why.
+### Why a document locker or generic chatbot is not the same
 
-## The solution plan
+This is a product-scope comparison, not a claim about every implementation of the named services.
 
-Axon's pillars are:
+| Capability | PDF lockers / ABHA | Generic ChatGPT or Gemini chat | Axon |
+|---|---|---|---|
+| In-consult passive capture | Usually stores documents a patient provides; not designed around a consented visit capture flow | Depends on what a user types or uploads | Consented recording flow plus a post-visit note/debrief option |
+| Five-pillar reasoning extraction | No visit reasoning extraction in this app category by default | Possible when prompted, but not a structured Axon timeline workflow | Structured diagnosis, differentials, medication rationale, recovery timeline, and red flags |
+| 60-second doctor handoff view | Document access rather than this app's synthesized handoff screen | A chat response rather than a persistent event handoff | Event-specific clinical handoff view with source references |
+| State revisions | No Axon-style medication/diagnosis revision history | Chat history does not update Axon's clinical state | Plan changes can be saved with a reason and shown in the timeline |
+| Grounded refusal for unrecorded details | Not applicable | Depends on model, prompt, and context | Q&A is prompted to use supplied visit context and return a fixed “Not recorded” response when evidence is absent |
+| Offline access | Depends on the specific locker and client | Usually requires network access | Demo records are stored in browser IndexedDB; offline app-shell loading is not guaranteed |
 
-- **Consented live recording + 60-second debrief fallback:** ask the clinician for permission before recording; if they decline, capture a brief post-visit debrief instead.
-- **Real-time five-pillar reasoning nudges:** diagnosis, alternatives considered, medication rationale, recovery timeline, and red flags.
-- **Multimodal prescription, lab, and bill fusion:** combine consultation context with uploaded prescription, lab-report, doctor-note, and pharmacy-bill extracts.
-- **Dual-mode output:** a concise **Doctor Brief (60s)** for the next clinician and **My Plain Summary** for the patient.
-- **Direct phone handoff with grounded voice Q&A:** share a concise brief and ask questions grounded only in saved clinical sources.
-- **Automatic “Revised with reason” timeline updates:** keep medication and follow-up changes attributable to a visit, document, or patient update.
-- **Judge Demo Mode:** a seeded, offline-capable, three-case walkthrough that runs without Google OAuth.
+## Architecture
 
-### Closed-Loop Clinical Workflow
+### Closed-loop clinical workflow
 
 ```mermaid
 flowchart TD
-    A["Patient opens a health event"] --> B{"Consent gate"}
-    B -->|"Clinician agrees"| C["Dual-layer Hinglish ASR<br/>Browser speech recognition + Groq Whisper"]
-    B -->|"Clinician declines"| D["60-second post-visit debrief"]
-    C --> E["Five-pillar reasoning nudges<br/>Diagnosis · Differentials · Medication rationale · Recovery · Red flags"]
-    D --> E
-    E --> F["Multimodal Rx / lab / bill vision fusion"]
-    F --> G["Client-encrypted audio and original documents<br/>Private storage + structured clinical timeline"]
-    G --> H["Doctor 2: 60-second brief"]
-    H --> I["Grounded voice Q and A"]
-    H --> J["Live revision with reason"]
-    I --> J
-    J --> K["Updated medication and follow-up timeline"]
-    K --> H
+    A["Patient starts a visit"] --> B{"Explicit consent"}
+    B -->|"Agreed"| C["Live speech capture"]
+    B -->|"Declined"| D["Post-visit debrief or text note"]
+    C --> E["Five-pillar reasoning nudges"]
+    D --> F["Consultation notes"]
+    E --> G["Prescription lab and bill uploads"]
+    F --> G
+    G --> H["Clinical reasoning graph and plain-language decoder"]
+    H --> I["Dexie IndexedDB local records"]
+    H --> J["Optional Supabase records"]
+    J --> K["WebCrypto AES-GCM for audio and document files"]
+    K --> L["Private Supabase Storage"]
+    I --> M["Doctor 2 handoff view"]
+    J --> M
+    M --> N["Context-grounded voice or text Q and A"]
+    N --> O["Plan revision with reason"]
+    O --> P["Updated medication and event timeline"]
+    P --> M
 ```
 
-### $0 Free-Tier Architecture
+### Docker and hybrid inference
 
 ```mermaid
 flowchart LR
-    A["Next.js 16 App Router PWA"] <-->|"Browser session and encrypted payloads"| B["Next.js API Routes"]
-    A <-->|"AES-GCM keys stay in browser"| C["WebCrypto AES-GCM"]
-    A <-->|"Demo cache and offline reads"| D["Dexie / IndexedDB"]
-    B <-->|"Audio transcription"| E["Groq<br/>whisper-large-v3-turbo"]
-    B <-->|"Reasoning, extraction, and grounded Q&A"| F["Google AI Studio<br/>gemini-3.5-flash"]
-    A <-->|"Auth, owner-scoped reads"| G["Supabase Auth"]
-    B <-->|"RLS-protected records and vector search"| H["Supabase Postgres + pgvector"]
-    A <-->|"Encrypted originals"| I["Supabase Private Storage<br/>clinical-vault"]
+    A["Judge or user browser"] --> B["Docker container running Next.js 16 standalone on port 3000"]
+    B --> C["Application pages and API routes"]
+    C --> D["Judge Demo Mode and Dexie IndexedDB in browser"]
+    C --> E["Optional Supabase Postgres and pgvector"]
+    C --> F{"AI keys configured"}
+    F -->|"No"| G["Structured Key not set response"]
+    F -->|"Yes"| H["Groq Whisper large v3 turbo"]
+    F -->|"Yes"| I["Google Gemini 3.5 Flash or Flash Lite"]
 ```
 
-## Judge demo flow
+**Version note:** The checked-in `package.json` uses Next.js **16.4.6**, not Next.js 15. The badge and diagrams reflect the actual dependency. Docker uses the standalone output from this installed Next.js version.
 
-1. Open `/` and confirm the **Judge Demo Mode** badge.
-2. Tap **LAUNCH LIVE DEMO** to open `/dashboard`.
-3. Verify the three seeded cases: Right Eye Infection, Subclinical Hypothyroidism, and Left Ankle Ligament Sprain.
-4. Open **Right Eye Infection → Doctor Handoff & Q&A**.
-5. Ask a grounded question such as “Did he use any drops earlier?”
-6. Ask an unrecorded question such as “Does he have diabetes?” The answer must be “Not recorded in previous visits or uploaded reports.”
-7. State or type “Stop Moxifloxacin, start Refresh Tears QID because of dryness.” The handoff updates live with **Revised with reason**.
-8. Enable Offline mode in DevTools and reload; the cached handoff and allergies still load from IndexedDB.
-9. Tap **Exit Doctor Mode → Confirm & Exit** to return to `/dashboard`.
-10. Tap **Reset Demo Data** to restore the original three cases.
+**Storage and Q&A details:** When Supabase credentials are absent, Axon uses browser IndexedDB through Dexie for clinical records. In configured Supabase mode, audio and uploaded document files are encrypted in the browser with WebCrypto AES-GCM before private Storage upload; structured clinical records and AI extracts are not end-to-end encrypted. The handoff sends assembled event and visit context to the grounded Q&A route. Although the schema stores episode chunks and embeddings, the normal handoff request does not perform vector similarity search; this README therefore does not describe that path as RAG.
 
-## Demo configuration
+## Judge Quick-Start & Verification Guide
 
-`src/lib/demo-config.ts` controls demo behavior:
+### Zero-configuration Docker startup
 
-```ts
-export const DEMO_MODE = true;
-export const DEMO_USER_ID = "00000000-0000-0000-0000-00000000d3m0";
-export const DEMO_USER_NAME = "Suraj";
-```
-
-`DEMO_USER_ID` is intentionally not a valid UUID. It is an opaque Dexie-only key and must not be used as a real Supabase user id.
-
-While `DEMO_MODE` is `true`, pages load through `src/lib/data-store.ts` from Dexie. Production auth blocks are commented with `[PROD_AUTH]` and `[PROD_AUTH_START]`/`[PROD_AUTH_END]` markers in the landing page, sign-in button, event pages, API routes, and Supabase middleware.
-
-## Docs and repository files
-
-- [`docs/01_PRODUCT_AND_UI_UX_SPEC.txt`](./docs/01_PRODUCT_AND_UI_UX_SPEC.txt)
-- [`docs/02_TECHNICAL_ARCHITECTURE_AND_CODEBASE_PLAN.txt`](./docs/02_TECHNICAL_ARCHITECTURE_AND_CODEBASE_PLAN.txt)
-- [`axon_deployment_guide.txt`](./axon_deployment_guide.txt)
-- [`LICENSE`](./LICENSE) — MIT License, Copyright 2026 Suraj Kunwar / Axon Contributors
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md)
-
-## Privacy notes
-
-- Original audio and uploaded document blobs are encrypted in the browser with WebCrypto AES-GCM before being stored in the private `clinical-vault` bucket.
-- The browser encryption key is stored in the user's browser local storage. Axon includes a one-time migration to the `axon_vault_key_<userId>` key name so existing browser-held keys continue to decrypt previously saved files.
-- Encrypted transcript payloads and structured clinical data are stored in Supabase tables protected by row-level security. Structured AI extracts and reasoning graphs are not end-to-end encrypted by the browser.
-- Audio, transcripts, or document content may be sent to Groq or Google AI Studio for requested processing. Review those providers' terms and configure keys and accounts accordingly.
-- In Demo Mode, all seeded data remains in the browser's IndexedDB. Do not enter real clinical data into the demo.
-
-## Local setup
-
-### 1. Clone and install
+No `.env` file and no secret API keys are required to build, start, or explore the default Judge Demo Mode. The app builds with missing keys, and AI routes return structured “Key not set” responses instead of attempting provider calls.
 
 ```bash
-git clone <repository-url> axon
+git clone https://github.com/s-kunwar/axon.git
 cd axon
-npm install
+docker compose up --build
 ```
 
-Use Node.js 20.9 or newer.
+Open [http://localhost:3000](http://localhost:3000). The interface is mobile-first; use a 390 px mobile viewport or a desktop browser to view its centered mobile-width layout. Stop the container with `Ctrl+C`; run `docker compose down` to remove the stopped container.
 
-### 2. Run in Judge Demo Mode
+### What works without API keys
+
+`DEMO_MODE = true` is enabled in `src/lib/demo-config.ts`. The app seeds three fictional, realistic **health-event cases** into browser storage using Dexie.js and IndexedDB. Each case currently has one seeded consultation episode; they are not multi-visit cases.
+
+1. **Right Eye Infection — Meds Going On:** Ophthalmology case with timestamped sample Hinglish/English transcript segments, a working diagnosis, ruled-out differentials, medication rationale, jargon decoder, and a clickable seeded prescription for Vigamox (moxifloxacin 0.5%).
+2. **Subclinical Hypothyroidism — Review due in 14 days:** Endocrinology case with a clickable seeded lab report showing high TSH and normal Free T4, a medication plan, and a dynamically refreshed follow-up date.
+3. **Left Ankle Ligament Sprain — Resolved:** Orthopedic case with a historical **Revised with reason** medication revision: oral Aceclofenac is replaced by topical Diclofenac gel and ice due to reported gastritis history.
+
+The sample profile includes a Penicillin allergy. The seed data is illustrative and fictional; it is not medical advice or a real patient record.
+
+### Four-step judge walkthrough
+
+1. Open `/` and select **Launch Live Demo** to enter `/dashboard`.
+2. Open one of the three events. Switch between **Doctor Brief** and **Plain Summary**, and open the attached prescription, lab report, or consultation to inspect its seeded details. The current button labels are **Doctor Brief** and **Plain Summary**.
+3. Select **Doctor Handoff & Q&A** at `/event/[eventId]/handoff` to inspect the clinical handoff, patient safety strip/allergies, and **Exit Doctor Mode** confirmation.
+4. To inspect browser-local persistence, load the app and event first, then disable network access in DevTools and refresh. IndexedDB data remains on that browser, but this repository does **not** register a service worker, so a fully offline page reload is not guaranteed if the browser lacks cached app assets.
+
+### Graceful “Key not set” behavior
+
+When provider keys are omitted, these AI-backed routes check configuration before initializing an SDK:
+
+| Route | Feature | Missing-key behavior |
+|---|---|---|
+| `/api/transcribe` | Live audio transcription | HTTP 200 with `keyNotSet: true` and an empty segment list |
+| `/api/nudge` | Five-pillar nudges | HTTP 200 with `keyNotSet: true` and no nudge |
+| `/api/parse-document` | New prescription/report analysis | HTTP 400 with `keyNotSet: true` |
+| `/api/synthesize-episode` | AI episode synthesis | HTTP 400 with `keyNotSet: true` |
+| `/api/doctor-voice-assist` | Handoff Q&A and AI revisions | HTTP 200 with `keyNotSet: true` |
+
+The UI shows an amber notice when these responses are received. The flows remain navigable; seeded records, local event creation and status updates, and IndexedDB persistence do not require AI keys. For a consultation without a microphone or transcription key, open the recording setup's **Quick Dictation / Wispr Flow Text Note** panel and save a text note. Live transcription and generated analysis still require the relevant provider key.
+
+## Optional live AI and Supabase setup
+
+### Add provider credentials
+
+Copy the placeholder template to `.env.local` for local development:
 
 ```bash
-npm run dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No Supabase project is required for the seeded demo flow. Provider-backed AI features require their respective keys.
-
-### 3. Configure production services
-
-Create a Supabase project and enable Google as an OAuth provider. Set the site URL and redirect allow list to include `http://localhost:3000/auth/callback` and your production callback.
-
-Run the migrations in order:
-
-- [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql)
-- [`supabase/migrations/002_clinical_context.sql`](./supabase/migrations/002_clinical_context.sql)
-- [`supabase/migrations/003_revision_source_episode.sql`](./supabase/migrations/003_revision_source_episode.sql)
-
-Create a **private** Storage bucket named `clinical-vault` and apply the owner-folder policies shown in the comments at the end of `001_initial_schema.sql`.
-
-Obtain a Groq API key from the [Groq Console](https://console.groq.com/) and a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Free tiers may change; verify current provider terms.
-
-Copy the template and add your own local values:
+On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env.local
 ```
 
+Replace the placeholders with credentials from your Supabase project, Groq Console, and Google AI Studio:
+
 ```dotenv
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-GROQ_API_KEY=
-GEMINI_API_KEY=
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-public-key
+GROQ_API_KEY=your-groq-api-key
+GEMINI_API_KEY=your-gemini-api-key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-Never commit `.env.local` or expose Groq/Gemini keys in the browser.
+Keep `.env.local` private and never commit real keys. Build-time `NEXT_PUBLIC_*` values are public client configuration, not secrets. Supabase is optional for the seeded demo; without its URL and anon key, Axon routes the data store to Dexie/IndexedDB. With Supabase configured, create the private `clinical-vault` Storage bucket and apply the owner-folder policies documented in the SQL comments.
 
-### 4. Switch to production auth
+To run locally:
+
+```bash
+npm install
+npm run dev
+```
+
+For Docker, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_SITE_URL` as build arguments/environment values; set `GROQ_API_KEY` and `GEMINI_API_KEY` at runtime. The Compose file intentionally does not require `env_file`.
+
+### Supabase schema setup
+
+Apply the migrations in order:
+
+1. [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql)
+2. [`supabase/migrations/002_clinical_context.sql`](./supabase/migrations/002_clinical_context.sql)
+3. [`supabase/migrations/003_revision_source_episode.sql`](./supabase/migrations/003_revision_source_episode.sql)
+
+The schema includes health events, clinical episodes, event documents, timeline revisions, episode chunks with 768-dimensional embeddings, and patient profiles. Row-level security policies are defined for the user-owned clinical tables.
+
+### Re-enable Google OAuth
+
+The checked-in app intentionally runs as a demo. Restoring production authentication requires more than adding keys:
 
 1. Set `DEMO_MODE = false` in `src/lib/demo-config.ts`.
-2. Uncomment the marked `[PROD_AUTH]` blocks in `page.tsx`, `GoogleSignInButton.tsx`, the API routes, and the Supabase middleware files.
-3. Verify Supabase Auth, RLS, storage policies, and redirect URLs with a test account.
-4. Run all checks and redeploy.
+2. Review and restore the commented `[PROD_AUTH]` blocks in the landing page, sign-in component, API routes, and Supabase session/proxy code.
+3. Configure Google OAuth in Supabase, including the local and production callback URLs, and create the private Storage bucket and policies.
+4. Review the current event and profile server actions and API authorization paths, then test access controls with an authenticated test account before handling real data.
 
-## Vercel deployment
+Do not treat this repository's demo-mode auth setup as production-ready. Validate Supabase RLS, Storage policies, API authorization, and privacy requirements before deployment with real patient information.
 
-1. Import the repository at [vercel.com/new](https://vercel.com/new). Keep Framework Preset as **Next.js**, Root Directory as `./`, and Build Command as `npm run build`.
-2. Add these environment variables in Vercel:
-   - `NEXT_PUBLIC_SUPABASE_URL` — your Supabase project URL.
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — your Supabase anon/public key.
-   - `GROQ_API_KEY` — your server-side Groq key.
-   - `GEMINI_API_KEY` — your server-side Gemini key.
-   - `NEXT_PUBLIC_SITE_URL` — your exact live `https://...vercel.app` URL.
-3. Deploy and wait for the build to finish.
-4. After Vercel assigns the live URL, update `NEXT_PUBLIC_SITE_URL` to that exact URL and redeploy.
-5. In Supabase **Authentication → URL Configuration → Redirect URLs**, add `https://<your-vercel-domain>/auth/callback`.
-6. Run the judge flow above on a 390 px mobile viewport.
-7. Push to GitHub only with explicit maintainer approval; Vercel then auto-deploys.
+## Repository structure
 
-## Development checks
+```text
+axon/
+├── src/
+│   ├── app/                 # App Router pages, layouts, and API routes
+│   ├── components/          # Dashboard, event, document, profile, and handoff UI
+│   ├── hooks/               # Consultation recorder and wake-lock hooks
+│   ├── lib/                 # AI, Supabase, schemas, crypto, Dexie, and data store
+│   └── types/               # Shared clinical TypeScript types
+├── supabase/
+│   └── migrations/          # Initial schema and clinical-context migrations
+├── docs/                    # Product and technical specifications
+├── public/                  # Static assets
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example
+├── CONTRIBUTING.md
+└── LICENSE
+```
+
+## Open source
+
+Axon is an original codebase built from scratch during the hackathon and released under the [MIT License](./LICENSE). Contributions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## Documentation and checks
+
+- [Product and UI/UX specification](./docs/01_PRODUCT_AND_UI_UX_SPEC.txt)
+- [Technical architecture and codebase plan](./docs/02_TECHNICAL_ARCHITECTURE_AND_CODEBASE_PLAN.txt)
+
+Run the project's checks before submitting changes:
 
 ```bash
 npx tsc --noEmit
 npm run lint
 npm run build
-```
-
-All three must pass with zero errors. Do not push to GitHub or deploy until the maintainer explicitly approves the change.
-
-## Repository structure
-
-```text
-src/
-  app/          Next.js App Router pages, layouts, and API routes
-  components/   Reusable UI, forms, sheets, event-hub, and handoff views
-  hooks/        Consultation recording and browser capability hooks
-  lib/          Supabase clients, AI config, schemas, crypto, demo seed, and data store
-  types/        Shared clinical domain types
-docs/           Product and technical specifications
-supabase/
-  migrations/   SQL schema and row-level security migrations
-public/         Static public assets
 ```

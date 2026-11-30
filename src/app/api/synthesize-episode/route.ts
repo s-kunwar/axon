@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createGeminiClient, GEMINI_REASONING_MODEL, generateGeminiWithFallback } from "@/lib/ai-config";
+import { createGeminiClient, GEMINI_REASONING_MODEL, generateGeminiWithFallback, hasGeminiKey } from "@/lib/ai-config";
 import { ReasoningGraphSchema } from "@/lib/schemas";
 import { syncExtractedClinicalUpdates } from "@/lib/sync-event-state";
 import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
@@ -175,6 +175,13 @@ function sameMedication(left: Record<string, unknown>, right: Record<string, unk
 }
 
 export async function POST(request: Request) {
+  if (!hasGeminiKey()) {
+    return NextResponse.json({
+      keyNotSet: true,
+      error: "Key not set: GEMINI_API_KEY is not configured. Add it in .env to generate clinical reasoning.",
+    }, { status: 400 });
+  }
+
   // [PROD_AUTH] Demo requests execute as DEMO_USER_ID so judges never get 401.
   // const supabase = await createClient();
   // const { data: { user } } = await supabase.auth.getUser();
