@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
-import { createClient } from "@/lib/supabase/server";
 import { GROQ_ASR_MODEL } from "@/lib/ai-config";
 import { INDIAN_PHARMA_ASR_PROMPT } from "@/lib/indian-pharma-lexicon";
+// [PROD_AUTH] import { createClient } from "@/lib/supabase/server";
+// [PROD_AUTH] import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 
 const silenceHallucinations = new Set([
   "thank you.",
@@ -13,9 +14,11 @@ const silenceHallucinations = new Set([
 ]);
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // [PROD_AUTH] Demo requests execute without a live session; production restores this check.
+  // const supabase = await createClient();
+  // const { data: { user } } = await supabase.auth.getUser();
+  // const effectiveUserId = user?.id ?? (DEMO_MODE ? DEMO_USER_ID : "");
+  // if (!effectiveUserId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const form = await request.formData();

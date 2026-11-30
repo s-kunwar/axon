@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { decryptBinaryBlob, decryptJsonPayload } from "@/lib/crypto";
 import { formatReviewCountdown } from "@/lib/schemas";
+import { DEMO_MODE } from "@/lib/demo-config";
+import { updateMedicationStatus as persistMedicationStatus } from "@/lib/data-store";
 import type { VisitType } from "@/types/clinical";
 
 type MedicationStatus = "taking_now" | "completed" | "stopped_side_effects" | "replaced_by_doctor";
@@ -56,6 +58,7 @@ export default function EpisodeDetailClient({
   nextReviewDate,
   initialSeekSeconds,
   episode,
+  seedSegments = [],
 }: {
   eventId: string;
   episodeId: string;
@@ -73,13 +76,14 @@ export default function EpisodeDetailClient({
     encrypted_transcript: { ciphertext: string; iv: string } | null;
     reasoning_graph: ReasoningGraph | Record<string, never>;
   };
+  seedSegments?: Segment[];
 }) {
   const router = useRouter();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [graph, setGraph] = useState<ReasoningGraph | null>(
     Object.keys(episode.reasoning_graph).length ? episode.reasoning_graph as ReasoningGraph : null,
   );
-  const [segments, setSegments] = useState<Segment[]>([]);
+  const [segments, setSegments] = useState<Segment[]>(seedSegments);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -87,7 +91,7 @@ export default function EpisodeDetailClient({
   const [savingMedication, setSavingMedication] = useState<number | null>(null);
 
   async function getSegments() {
-    if (!episode.encrypted_transcript) return [];
+    if (!episode.encrypted_transcript || DEMO_MODE) return seedSegments;
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) throw new Error("Your session expired.");
@@ -100,6 +104,7 @@ export default function EpisodeDetailClient({
     try {
       const decryptedSegments = await getSegments();
       setSegments(decryptedSegments);
+      if (DEMO_MODE) return;
       const response = await fetch("/api/synthesize-episode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -183,24 +188,17 @@ export default function EpisodeDetailClient({
     try {
       const medication = graph.medications[index];
       const evidence = medication.evidence_ref;
-      const response = await fetch("/api/sync-event-state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventId,
-          sourceEpisodeId: episodeId,
-          sourceTimestampSec: typeof evidence.start_sec === "number" ? evidence.start_sec : null,
-          medicationUpdates: [{
-            medication_name: medication.brand_name
-              ? `${medication.drug_generic} (${medication.brand_name})`
-              : medication.drug_generic,
-            action: status,
-            reason: "Medication status updated in the health record",
-          }],
-        }),
+      await persistMedicationStatus({
+        eventId,
+        sourceEpisodeId: episodeId,
+        medicationName: medication.brand_name
+          ? `${medication.drug_generic} (${medication.brand_name})`
+          : medication.drug_generic,
+        nextStatus: status,
+        reason: "Medication status updated in the health record",
+        revisedBy: episode.doctor_name || "Doctor 2",
+        audioTimestampSec: typeof evidence.start_sec === "number" ? evidence.start_sec : null,
       });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Medication status could not be saved.");
       router.refresh();
     } catch (statusError) {
       setGraph(previousGraph);

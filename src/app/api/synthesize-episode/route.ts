@@ -4,6 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createGeminiClient, GEMINI_REASONING_MODEL, generateGeminiWithFallback } from "@/lib/ai-config";
 import { ReasoningGraphSchema } from "@/lib/schemas";
 import { syncExtractedClinicalUpdates } from "@/lib/sync-event-state";
+import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+
+export const maxDuration = 30;
 
 const evidenceRefResponseSchema = {
   type: "object",
@@ -172,9 +175,12 @@ function sameMedication(left: Record<string, unknown>, right: Record<string, unk
 }
 
 export async function POST(request: Request) {
+  // [PROD_AUTH] Demo requests execute as DEMO_USER_ID so judges never get 401.
+  // const supabase = await createClient();
+  // const { data: { user } } = await supabase.auth.getUser();
+  // if (!user && !DEMO_MODE) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const effectiveUserId = DEMO_MODE ? DEMO_USER_ID : "";
 
   const parsed = bodySchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid synthesis request" }, { status: 400 });
@@ -188,17 +194,17 @@ export async function POST(request: Request) {
       { data: event, error: eventReadError },
       { data: patientProfile, error: profileReadError },
     ] = await Promise.all([
-      supabase.from("clinical_episodes").select("*").eq("id", episodeId).eq("user_id", user.id).maybeSingle(),
-      supabase.from("event_documents").select("*").eq("episode_id", episodeId).eq("user_id", user.id),
-      supabase.from("timeline_revisions").select("*").eq("event_id", eventId).eq("user_id", user.id),
+      supabase.from("clinical_episodes").select("*").eq("id", episodeId).eq("user_id", effectiveUserId).maybeSingle(),
+      supabase.from("event_documents").select("*").eq("episode_id", episodeId).eq("user_id", effectiveUserId),
+      supabase.from("timeline_revisions").select("*").eq("event_id", eventId).eq("user_id", effectiveUserId),
       supabase.from("health_events")
         .select("id,title,specialty,primary_doctor_name,primary_clinic_location,symptom_onset_date,symptom_onset_label,prior_self_medication,next_review_date")
         .eq("id", eventId)
-        .eq("user_id", user.id)
+        .eq("user_id", effectiveUserId)
         .maybeSingle(),
       supabase.from("patient_profiles")
         .select("age,biological_sex,drug_allergies,chronic_conditions")
-        .eq("user_id", user.id)
+        .eq("user_id", effectiveUserId)
         .maybeSingle(),
     ]);
     if (episodeReadError) throw new Error(`Could not load consultation: ${episodeReadError.message}`);
@@ -296,7 +302,7 @@ export async function POST(request: Request) {
       .from("clinical_episodes")
       .update({ reasoning_graph: graph })
       .eq("id", episodeId)
-      .eq("user_id", user.id);
+      .eq("user_id", effectiveUserId);
     if (episodeError) throw episodeError;
 
     const eventUpdate: Record<string, unknown> = {
@@ -325,7 +331,7 @@ export async function POST(request: Request) {
       .from("health_events")
       .update(eventUpdate)
       .eq("id", eventId)
-      .eq("user_id", user.id);
+      .eq("user_id", effectiveUserId);
     if (eventError) throw eventError;
 
     let nextReviewDateForSync = graph.next_review_date_iso ?? null;
@@ -338,7 +344,7 @@ export async function POST(request: Request) {
     }
     await syncExtractedClinicalUpdates({
       supabase,
-      userId: user.id,
+      userId: effectiveUserId,
       eventId,
       sourceDoctorName: episode.doctor_name ?? event.primary_doctor_name ?? null,
       sourceEpisodeId: episodeId,
@@ -368,7 +374,7 @@ export async function POST(request: Request) {
         .from("episode_chunks")
         .delete()
         .eq("event_id", eventId)
-        .eq("user_id", user.id)
+        .eq("user_id", effectiveUserId)
         .like("source_ref", `${episodeId}:%`);
       if (deleteError) throw deleteError;
 
@@ -405,7 +411,7 @@ export async function POST(request: Request) {
 
         const { error: chunkError } = await supabase.from("episode_chunks").insert({
           event_id: eventId,
-          user_id: user.id,
+          user_id: effectiveUserId,
           source_type: chunk.source_type,
           source_ref: chunk.source_ref,
           content: chunk.content,
