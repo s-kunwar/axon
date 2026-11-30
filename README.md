@@ -2,14 +2,9 @@
 
 Axon captures the verbal **why** behind prescriptions and diagnoses during outpatient visits, then turns clinical language into a clearer patient summary. It gives the next clinician a grounded 60-second handoff with voice or text Q&A and a timeline that records plan changes as **Revised with reason**.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Docker Ready](https://img.shields.io/badge/Docker-ready%20on%20port%203000-2496ED?logo=docker&logoColor=white)](#judge-quick-start--verification-guide)
-[![Zero-Env Judge Demo](https://img.shields.io/badge/Judge%20Demo-zero--env-success)](#judge-quick-start--verification-guide)
-[![Next.js 16 + TypeScript](https://img.shields.io/badge/Next.js-16.4.6%20%2B%20TypeScript-000000?logo=next.js)](#architecture)
-
-> **Live demo:** Not provided yet — [add a live demo URL](#).
+> **Live demo:**
 >
-> **Demo video walkthrough:** Not provided yet — [add a video URL](#).
+> **Demo video walkthrough:**
 
 > **Prototype notice:** Axon is a prototype, not a medical device. It does not diagnose, recommend treatment, or replace a clinician. It is not for emergencies. AI summaries may be incomplete or incorrect; verify clinical details with a qualified professional. Do not enter real patient information in Judge Demo Mode.
 
