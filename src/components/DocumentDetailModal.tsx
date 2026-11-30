@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { DEMO_MODE } from "@/lib/demo-config";
 import { decryptBinaryBlob } from "@/lib/crypto";
 
 export interface EventDocumentRecord {
@@ -58,6 +59,20 @@ export default function DocumentDetailModal({
     const currentDocument = document;
     let active = true;
     let objectUrl: string | null = null;
+
+    if (DEMO_MODE) {
+      void Promise.resolve().then(() => {
+        if (active) {
+          setFileState({
+            documentId: currentDocument.id,
+            url: null,
+            mimeType: null,
+            error: "Demo Mode: original file preview is not stored. Extracted clinical fields are shown below.",
+          });
+        }
+      });
+      return () => { active = false; };
+    }
 
     async function loadOriginal() {
       try {

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import DemoSeedBootstrap from "@/components/DemoSeedBootstrap";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${plusJakartaSans.variable} h-full antialiased`}>
       <body className="min-h-dvh flex flex-col">
         <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-[#EEF5FC] shadow-2xl sm:my-4 sm:rounded-[36px]">
+          <DemoSeedBootstrap />
           {children}
         </div>
       </body>

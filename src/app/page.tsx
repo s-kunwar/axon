@@ -2,6 +2,7 @@ import { FileText, HeartPulse, Mic, Stethoscope } from "lucide-react";
 import OrganicSquircleCard from "@/components/ui/OrganicSquircleCard";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
+import { DEMO_MODE } from "@/lib/demo-config";
 
 export default async function LandingPage({
   searchParams,
@@ -22,6 +23,14 @@ export default async function LandingPage({
           <span className="ml-auto h-[1.5px] w-3 rounded-full bg-white/80" />
         </span>
       </header>
+
+      {DEMO_MODE && (
+        <div className="relative z-10 mt-3 flex justify-center">
+          <span className="rounded-full border border-white/35 bg-white/15 px-3 py-1.5 text-[10px] font-semibold tracking-[0.02em] text-white backdrop-blur-md">
+            Judge Demo Mode
+          </span>
+        </div>
+      )}
 
       <section className="relative mt-8 text-center">
         <h1 className="relative z-10 mx-auto max-w-[360px] text-[40px] font-medium leading-[1.06] tracking-[-0.03em]">
@@ -71,6 +80,13 @@ export default async function LandingPage({
             Sign-in could not be completed. Please try again.
           </p>
         )}
+        {/* // [PROD_AUTH] Restore above the demo handler in GoogleSignInButton.tsx.
+            // const supabase = createClient();
+            // const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
+            // await supabase.auth.signInWithOAuth({
+            //   provider: "google",
+            //   options: { redirectTo: `${siteUrl}/auth/callback` },
+            // }); */}
         <GoogleSignInButton />
       </div>
       <span className="sr-only">Your health history, clearly understood and ready to share.</span>

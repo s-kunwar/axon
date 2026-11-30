@@ -16,19 +16,21 @@ export interface RevisionItem {
 export default function RevisionItemCard({
   revision,
   eventId,
+  handoff = false,
 }: {
   revision: RevisionItem;
   eventId: string;
+  handoff?: boolean;
 }) {
   const timestamp = revision.audio_timestamp_sec === null
     ? null
     : `[${Math.floor(revision.audio_timestamp_sec / 60).toString().padStart(2, "0")}:${Math.floor(revision.audio_timestamp_sec % 60).toString().padStart(2, "0")}]`;
 
   return (
-    <article className="rounded-2xl border border-[#E6EEF6] bg-[#F8FBFE] p-4">
+    <article className={`rounded-2xl border p-4 ${handoff ? "border-[#F6D782] bg-[#FFFBEB]" : "border-[#E6EEF6] bg-[#F8FBFE]"}`}>
       <div className="flex items-start justify-between gap-3">
-        <span className="rounded-full bg-[#EEF5FC] px-2.5 py-1 text-[10px] font-bold capitalize text-[#397BB8]">
-          {revision.target_type} updated
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${handoff ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#EEF5FC] capitalize text-[#397BB8]"}`}>
+          {handoff ? "Revised with reason" : `${revision.target_type} updated`}
         </span>
         <time className="shrink-0 text-[10px] text-[#64748B]">
           {new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(revision.created_at))}

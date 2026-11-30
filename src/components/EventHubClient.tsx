@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarDays, FileText, Mic, Plus, Stethoscope } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, FileText, Mic, Plus, Stethoscope } from "lucide-react";
 import type { EventStatus, VisitType } from "@/types/clinical";
 import DocumentDetailModal, { type EventDocumentRecord } from "@/components/DocumentDetailModal";
 import DocumentUploadSheet from "@/components/DocumentUploadSheet";
@@ -11,6 +11,7 @@ import ModeToggle, { type SummaryMode } from "@/components/ModeToggle";
 import RevisionItemCard, { type RevisionItem } from "@/components/RevisionItemCard";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import { formatEventStatus, formatReviewCountdown } from "@/lib/schemas";
+import { updateEventState, updateMedicationStatus } from "@/lib/data-store";
 
 type MedicationStatus = "taking_now" | "completed" | "stopped_side_effects" | "replaced_by_doctor";
 
@@ -144,14 +145,14 @@ export default function EventHubClient({
     setSavingEvent(true);
     setError(null);
     try {
-      const response = await fetch("/api/sync-event-state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: event.id, ...body }),
+      await updateEventState(event.id, body);
+      const nextStatus = body.eventStatusHint ?? (body.nextReviewDateIso ? "revisit_scheduled" : event.status);
+      applySyncResult({
+        eventStatus: nextStatus,
+        persistedReviewDate: nextStatus === "resolved"
+          ? null
+          : body.nextReviewDateIso ?? event.next_review_date,
       });
-      const result = await response.json() as { error?: string; eventStatus?: EventStatus; persistedReviewDate?: string | null };
-      if (!response.ok) throw new Error(result.error ?? "Could not update the health event.");
-      applySyncResult(result);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Could not update the health event.");
     } finally {
@@ -191,23 +192,15 @@ export default function EventHubClient({
 
     try {
       const evidence = isRecord(medication.evidence_ref) ? medication.evidence_ref : {};
-      const response = await fetch("/api/sync-event-state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventId: event.id,
-          sourceEpisodeId: episode.id,
-          sourceTimestampSec: typeof evidence.start_sec === "number" ? evidence.start_sec : null,
-          medicationUpdates: [{
-            medication_name: targetName,
-            action: nextStatus,
-            reason: "Medication status updated in the health record",
-          }],
-        }),
+      await updateMedicationStatus({
+        eventId: event.id,
+        sourceEpisodeId: episode.id,
+        medicationName: targetName,
+        nextStatus,
+        reason: "Medication status updated in the health record",
+        revisedBy: episode.doctor_name || "Patient",
+        audioTimestampSec: typeof evidence.start_sec === "number" ? evidence.start_sec : null,
       });
-      const result = await response.json() as { error?: string; eventStatus?: EventStatus; persistedReviewDate?: string | null };
-      if (!response.ok) throw new Error(result.error ?? "Medication status could not be saved.");
-      applySyncResult(result);
     } catch (saveError) {
       setEpisodes(previousEpisodes);
       setError(saveError instanceof Error ? saveError.message : "Medication status could not be saved.");
@@ -260,6 +253,13 @@ export default function EventHubClient({
             <FileText size={17} /> Add Rx / Report
           </button>
         </div>
+        <Link
+          href={`/event/${event.id}/handoff`}
+          className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#E2F87B] px-4 text-sm font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E]"
+        >
+          <span className="flex items-center gap-2"><Stethoscope size={18} /> Doctor Handoff &amp; Q&amp;A</span>
+          <ArrowUpRight size={18} />
+        </Link>
 
         {error && <p className="rounded-2xl border border-[#FECACA] bg-white p-3 text-xs text-[#991B1B]" role="alert">{error}</p>}
 

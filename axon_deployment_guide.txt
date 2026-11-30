@@ -1,0 +1,168 @@
+================================================================================
+AXON — COMPLETE DEPLOYMENT & KEYS SETUP GUIDE ($0 FREE-TIER STACK)
+================================================================================
+
+--------------------------------------------------------------------------------
+PART 1: OBTAINING ALL REQUIRED ACCOUNTS & FREE API KEYS ($0, NO CARD NEEDED)
+--------------------------------------------------------------------------------
+
+1A. SUPABASE (Database, Encrypted Storage & Auth)
+  1. Go to https://supabase.com/dashboard and open your project
+     (Project URL: https://opaxuvksgkvnuihuajeq.supabase.co).
+  2. Copy your API credentials:
+     - Go to: Project Settings (gear icon) -> API (or API Keys)
+     - Copy "Project URL"  --> this is NEXT_PUBLIC_SUPABASE_URL
+     - Copy "anon / public" key (starts with eyJ... or sb_publishable_...)
+       --> this is NEXT_PUBLIC_SUPABASE_ANON_KEY
+       (NEVER use the service_role secret key in the browser).
+  3. Verify Database Tables & RLS:
+     - Go to: SQL Editor -> New query -> confirm all 6 tables exist:
+       patient_profiles, health_events, clinical_episodes, event_documents,
+       timeline_revisions, episode_chunks (with vector extension enabled).
+  4. Verify Private Storage Bucket:
+     - Go to: Storage -> confirm a PRIVATE bucket named "clinical-vault" exists.
+     - Under Storage -> Policies -> clinical-vault, ensure authenticated users
+       have INSERT, SELECT, UPDATE, and DELETE access.
+  5. Configure OAuth Redirect URLs (for Production Auth after Demo Mode):
+     - Go to: Authentication -> URL Configuration -> Redirect URLs
+     - Add: http://localhost:3000/auth/callback
+     - Later, after Vercel deploy, also add:
+       https://<your-vercel-domain>.vercel.app/auth/callback
+
+1B. GROQ API KEY (Fast Hinglish & Medical Speech Transcription)
+  1. Go to https://console.groq.com and sign in.
+  2. Click "API Keys" in the left sidebar -> "Create API Key".
+  3. Name it "axon-prod" and copy the key (starts with gsk_...)
+     --> this is GROQ_API_KEY.
+
+1C. GOOGLE AI STUDIO API KEY (Prescription Vision, Reasoning & Doctor Q&A)
+  1. Go to https://aistudio.google.com and sign in with your Google account.
+  2. Click "Get API key" -> "Create API key".
+  3. Copy the generated key (starts with AIza...)
+     --> this is GEMINI_API_KEY.
+
+1D. VERCEL ACCOUNT (Frontend & Serverless API Hosting)
+  1. Go to https://vercel.com and sign up / log in using your GitHub account.
+
+
+--------------------------------------------------------------------------------
+PART 2: LOCAL .env.local SETUP & PRODUCTION BUILD CHECK
+--------------------------------------------------------------------------------
+
+1. In your VS Code project root, open (or create) ".env.local" and paste these
+   exact 5 lines with your real keys (no quotes, no trailing slashes):
+
+NEXT_PUBLIC_SUPABASE_URL=https://opaxuvksgkvnuihuajeq.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_public_key_here
+GROQ_API_KEY=gsk_your_groq_api_key_here
+GEMINI_API_KEY=AIza_your_gemini_api_key_here
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+
+2. Open the VS Code integrated terminal and run:
+
+npm install
+npx tsc --noEmit
+npm run build
+
+   -> Confirm "npm run build" finishes with 0 errors before pushing to GitHub.
+
+
+--------------------------------------------------------------------------------
+PART 3: GIT SAFETY CHECK & PUSH TO GITHUB
+--------------------------------------------------------------------------------
+
+1. Run "git status" in your terminal and verify ".env.local" does NOT appear
+   anywhere in the list (only ".env.example" should be tracked).
+   If ".env.local" ever appears, run:
+   git rm --cached .env.local
+
+2. Commit and push all Stage 1-5 changes to GitHub:
+
+git add .
+git commit -m "feat: release Axon v1 with Judge Demo Mode, Doctor Handoff RAG, and offline cache"
+git branch -M main
+git push -u origin main
+
+
+--------------------------------------------------------------------------------
+PART 4: DEPLOYING TO VERCEL & ADDING ENVIRONMENT VARIABLES
+--------------------------------------------------------------------------------
+
+1. Go to https://vercel.com/new
+2. Under "Import Git Repository", find "s-kunwar/axon" and click "Import".
+3. Leave Framework Preset as "Next.js", Root Directory as "./", and Build
+   Command as "npm run build".
+4. Expand the "Environment Variables" section and add all 5 variables one by one:
+
+   Key 1:
+   Name:  NEXT_PUBLIC_SUPABASE_URL
+   Value: https://opaxuvksgkvnuihuajeq.supabase.co
+
+   Key 2:
+   Name:  NEXT_PUBLIC_SUPABASE_ANON_KEY
+   Value: <paste your Supabase anon public key>
+
+   Key 3:
+   Name:  GROQ_API_KEY
+   Value: <paste your gsk_... Groq API key>
+
+   Key 4:
+   Name:  GEMINI_API_KEY
+   Value: <paste your AIza... Gemini API key>
+
+   Key 5:
+   Name:  NEXT_PUBLIC_SITE_URL
+   Value: https://axon.vercel.app (or whatever domain Vercel assigns you)
+
+5. Click "Deploy" and wait ~60-90 seconds for the build to complete.
+6. Once Vercel gives you your live URL (e.g. https://axon-xyz.vercel.app):
+   - Go to Vercel Project -> Settings -> Environment Variables -> edit
+     NEXT_PUBLIC_SITE_URL to match your exact live https://...vercel.app URL.
+   - Go to Deployments -> click the three dots on the latest deployment ->
+     click "Redeploy" so the updated NEXT_PUBLIC_SITE_URL takes effect.
+
+
+--------------------------------------------------------------------------------
+PART 5: LIVE DEPLOYMENT VERIFICATION CHECKLIST (FOR JUDGES)
+--------------------------------------------------------------------------------
+
+Open your live https://...vercel.app URL on your smartphone (or Chrome mobile
+view at 390px width) and verify:
+  [ ] Landing Page shows "Judge Demo Mode" and "Launch Live Demo" button.
+  [ ] Tapping "Launch Live Demo" opens /dashboard with 3 pre-seeded cases:
+      1. Right Eye Infection (Meds Going On + attached Prescription)
+      2. Subclinical Hypothyroidism (Review due in 14 days + Lab Report)
+      3. Left Ankle Ligament Sprain (Resolved + Revised with reason card)
+  [ ] Opening "Right Eye Infection" -> "Doctor Handoff & Q&A" lets Doctor 2:
+      - Ask a grounded question (e.g., "Did he use any drops earlier?")
+      - Verify anti-hallucination guardrail ("Does he have diabetes?" ->
+        "Not recorded in previous visits or uploaded reports.")
+      - Speak/type a revision ("Stop Moxifloxacin, start Refresh Tears QID")
+        and see the Handoff Card update live with "Revised with reason".
+  [ ] Turning off Wi-Fi / enabling Offline mode in DevTools still loads the
+      cached 60-second Handoff Card from IndexedDB.
+
+
+--------------------------------------------------------------------------------
+PART 6: HOW TO TURN OFF JUDGE DEMO MODE AFTER THE HACKATHON
+--------------------------------------------------------------------------------
+
+When judging ends and you want real users to sign in with Google OAuth:
+
+1. Open "src/lib/demo-config.ts" and change:
+   export const DEMO_MODE = false;
+
+2. Uncomment the marked "// [PROD_AUTH]" blocks in:
+   - src/middleware.ts (restores route protection for /dashboard and /event/*)
+   - src/app/page.tsx & src/components/GoogleSignInButton.tsx (restores Google login)
+   - src/app/api/*/route.ts (restores supabase.auth.getUser() verification)
+
+3. In Supabase Dashboard -> Authentication -> URL Configuration -> Redirect URLs,
+   add: https://<your-exact-vercel-domain>.vercel.app/auth/callback
+
+4. Push the update to GitHub (Vercel will auto-deploy):
+   git add .
+   git commit -m "chore: disable demo mode and enable live Google OAuth"
+   git push origin main
+================================================================================
+

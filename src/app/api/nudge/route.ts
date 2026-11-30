@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import { GEMINI_FAST_MODEL, generateGeminiWithFallback } from "@/lib/ai-config";
+// [PROD_AUTH] import { createClient } from "@/lib/supabase/server";
+// [PROD_AUTH] import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
 
 const pillars = z.object({
   working_diagnosis: z.boolean(),
@@ -24,9 +25,11 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // [PROD_AUTH] Demo requests execute without a live session; production restores this check.
+  // const supabase = await createClient();
+  // const { data: { user } } = await supabase.auth.getUser();
+  // const effectiveUserId = user?.id ?? (DEMO_MODE ? DEMO_USER_ID : "");
+  // if (!effectiveUserId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const json = await request.json();
   const parsed = bodySchema.safeParse(json);

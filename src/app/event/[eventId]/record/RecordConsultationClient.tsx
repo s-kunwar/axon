@@ -8,6 +8,9 @@ import { useConsultationRecorder, type CaptureMode, type Pillar } from "@/hooks/
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { createClient } from "@/lib/supabase/client";
 import { encryptBinaryBlob, encryptJsonPayload } from "@/lib/crypto";
+import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+import { saveClinicalEpisode } from "@/lib/data-store";
+import type { ClinicalEpisode } from "@/types/clinical";
 import OrganicSquircleCard from "@/components/ui/OrganicSquircleCard";
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import type { VisitType } from "@/types/clinical";
@@ -58,6 +61,50 @@ export default function RecordConsultationClient({
     setSaveError(null);
     try {
       const finalized = await recorder.stopAndFinalize();
+
+      if (DEMO_MODE) {
+        const now = new Date().toISOString();
+        const episode: ClinicalEpisode = {
+          id: crypto.randomUUID(),
+          event_id: eventId,
+          user_id: DEMO_USER_ID,
+          visit_date: now,
+          visit_type: visitType,
+          doctor_name: doctorName.trim() || null,
+          clinic_location: clinicLocation.trim() || null,
+          capture_mode: captureMode,
+          audio_storage_path: null,
+          encrypted_transcript: null,
+          reasoning_graph: {
+            doctor_name: doctorName.trim() || null,
+            clinic_location: clinicLocation.trim() || null,
+            symptom_timeline: finalized.segments.map((segment) => segment.text).join(" "),
+            transcript_segments: finalized.segments,
+            working_diagnosis: {
+              claim: "Not recorded in previous visits or uploaded reports.",
+              certainty: "provisional",
+              evidence_ref: { type: "audio", start_sec: null, end_sec: null, quote: "" },
+            },
+            differentials_ruled_out: [],
+            medications: [],
+            investigations_ordered: [],
+            recovery_timeline: "",
+            red_flags: [],
+            patient_plain_summary: {
+              overview: "Re-analyze this consultation to build a plain-language summary.",
+              jargon_decoded: [],
+              medication_guide: [],
+              when_to_return: "",
+            },
+            doctor_handoff_bullets: [],
+          },
+          created_at: now,
+        };
+        await saveClinicalEpisode(episode, { doctor_handoff_bullets: [] });
+        setPhase("complete");
+        return;
+      }
+
       const supabase = createClient();
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("Your session expired. Please sign in again.");

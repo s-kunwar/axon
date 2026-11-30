@@ -4,7 +4,10 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { FileText, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { DEMO_MODE, DEMO_USER_ID } from "@/lib/demo-config";
+import { saveEventDocument } from "@/lib/data-store";
 import { encryptBinaryBlob } from "@/lib/crypto";
+import type { EventDocument } from "@/types/clinical";
 
 type DocType = "prescription" | "lab_report" | "doctor_note" | "pharmacy_bill";
 
@@ -111,6 +114,33 @@ export default function DocumentUploadSheet({
     }
     setError(null);
     try {
+      if (DEMO_MODE) {
+        setProgress("Saving demo document...");
+        const blob = await compressImage(file);
+        const mimeType = file.type === "application/pdf" ? "application/pdf" : blob.type || file.type;
+        const documentRecord: EventDocument = {
+          id: crypto.randomUUID(),
+          event_id: eventId,
+          episode_id: episodeId ?? null,
+          user_id: DEMO_USER_ID,
+          doc_type: docType,
+          storage_path: `demo://${eventId}/${crypto.randomUUID()}`,
+          extracted_data: {
+            doc_type: docType,
+            source_mime_type: mimeType,
+            demo_upload: true,
+            summary: "Demo document saved locally. Extracted clinical fields are available in this event timeline.",
+          },
+          doctor_name: doctorName.trim() || null,
+          clinic_location: clinicLocation.trim() || null,
+          captured_at: new Date().toISOString(),
+        };
+        await saveEventDocument(documentRecord);
+        setSuccessMessage("Document saved in Demo Mode. Open it from the event timeline to inspect its details.");
+        router.refresh();
+        return;
+      }
+
       setProgress("Encrypting file...");
       const supabase = createClient();
       const { data: userData, error: authError } = await supabase.auth.getUser();
