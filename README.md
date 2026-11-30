@@ -2,9 +2,9 @@
 
 Axon captures the verbal **why** behind prescriptions and diagnoses during outpatient visits, then turns clinical language into a clearer patient summary. It gives the next clinician a grounded 60-second handoff with voice or text Q&A and a timeline that records plan changes as **Revised with reason**.
 
-> **Live demo:**
+> **Live demo:** https://axon-seven-beta.vercel.app ↗
 >
-> **Demo video walkthrough:**
+> **Demo video walkthrough:** https://youtu.be/1PogIBOabZU ↗
 
 > **Prototype notice:** Axon is a prototype, not a medical device. It does not diagnose, recommend treatment, or replace a clinician. It is not for emergencies. AI summaries may be incomplete or incorrect; verify clinical details with a qualified professional. Do not enter real patient information in Demo Mode.
 
