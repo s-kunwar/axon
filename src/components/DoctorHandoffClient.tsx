@@ -439,7 +439,7 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
           <span className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/20 px-3 py-1.5 text-[10px] font-semibold backdrop-blur-md">
             <ShieldCheck size={12} /> Doctor Handoff View • Read-Only
           </span>
-          <button type="button" onClick={() => setExitOpen(true)} className="rounded-full bg-white px-3 py-2 text-[10px] font-bold text-[#0F172A] shadow-sm">
+          <button type="button" onClick={() => setExitOpen(true)} className="hidden rounded-full bg-white px-3 py-2 text-[10px] font-bold text-[#0F172A] shadow-sm sm:inline-flex">
             Exit Doctor Mode
           </button>
         </div>
@@ -454,7 +454,8 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
         </div>
       </header>
 
-      <div className="flex-1 space-y-4 px-4 py-4">
+      <div className="grid flex-1 grid-cols-1 items-start gap-4 px-4 py-4 lg:grid-cols-12 lg:gap-6 lg:px-8">
+        <div className="space-y-4 lg:col-span-7">
         {keyNotSet && <KeyNotSetNotice />}
         <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
           <div className="flex items-center justify-between gap-2">
@@ -540,6 +541,8 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
           </section>
         )}
 
+        </div>
+        <div className="space-y-4 lg:sticky lg:top-6 lg:col-span-5">
         <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -548,7 +551,27 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
             </div>
             <Clock3 size={16} className="text-[#4A89CC]" />
           </div>
-          <div className="mt-3 space-y-2" aria-live="polite">
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Clinical quick actions">
+            {[
+              "Prior self-medication?",
+              "Any drug allergies?",
+              "Switch Moxifloxacin to Refresh Tears because of dryness",
+            ].map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setQueryText(prompt);
+                  void sendQuery(prompt);
+                }}
+                className="min-h-9 rounded-full border border-[#DCE8F5] bg-[#F8FBFE] px-3 text-[10px] font-semibold text-[#397BB8] transition hover:bg-[#EEF5FC] disabled:opacity-50"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 space-y-2 lg:max-h-[42vh] lg:overflow-y-auto" aria-live="polite">
             {messages.length === 0 && (
               <p className="rounded-2xl bg-[#F8FBFE] p-3 text-[11px] leading-5 text-[#64748B]">
                 Use the mic or type a question, or state a plan change such as “Stop Moxifloxacin, start Refresh Tears QID because of dryness”.
@@ -582,10 +605,8 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
             {error && <p className="rounded-2xl border border-[#FECACA] bg-white p-3 text-[11px] text-[#991B1B]" role="alert">{error}</p>}
           </div>
         </section>
-      </div>
-
-      <div className="sticky bottom-0 z-20 border-t border-[#D7E4F1] bg-white/95 px-4 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-2">
+          <div className="sticky bottom-0 z-20 border-t border-[#D7E4F1] bg-white/95 px-4 py-3 backdrop-blur-md lg:bottom-4 lg:rounded-[24px] lg:border lg:shadow-lg">
+            <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => void toggleMic()}
@@ -617,11 +638,13 @@ export default function DoctorHandoffClient({ eventId }: { eventId: string }) {
             >
               <Send size={16} />
             </button>
-          </form>
+            </form>
+            </div>
+            <p className="mt-1.5 text-center text-[9px] text-[#64748B]">
+              {recording ? "Listening… tap the mic to stop and send." : "Tap the mic to speak, or type on laptops."}
+            </p>
+          </div>
         </div>
-        <p className="mt-1.5 text-center text-[9px] text-[#64748B]">
-          {recording ? "Listening… tap the mic to stop and send." : "Tap the mic to speak, or type on laptops."}
-        </p>
       </div>
 
       {exitOpen && (

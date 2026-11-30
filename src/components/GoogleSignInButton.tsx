@@ -2,47 +2,55 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-// [PROD_AUTH] import { createClient } from "@/lib/supabase/client";
-import CircularActionBadge from "@/components/ui/CircularActionBadge";
-import { LOCAL_DATA_MODE } from "@/lib/demo-config";
+import { ArrowUpRight, LoaderCircle } from "lucide-react";
+import { DEMO_MODE } from "@/lib/demo-config";
+import { createClient } from "@/lib/supabase/client";
 
-export default function GoogleSignInButton() {
+export default function GoogleSignInButton({
+  label = "Open Workspace",
+  className = "",
+}: {
+  label?: string;
+  className?: string;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function launchDemo() {
+  async function openWorkspace() {
     setLoading(true);
     setError(null);
-    // [PROD_AUTH] Restore live Supabase Google authentication by uncommenting:
-    // const supabase = createClient();
-    // const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
-    // const { error: authError } = await supabase.auth.signInWithOAuth({
-    //   provider: "google",
-    //   options: { redirectTo: `${siteUrl}/auth/callback` },
-    // });
-    // if (authError) setError(authError.message);
-    // return;
     try {
-      if (!LOCAL_DATA_MODE) throw new Error("Enable the [PROD_AUTH] block to use Google sign-in.");
-      router.push("/dashboard");
+      if (DEMO_MODE) {
+        router.push("/dashboard");
+        return;
+      }
+
+      const supabase = createClient();
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
+      const { error: authError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${siteUrl}/auth/callback` },
+      });
+      if (authError) throw authError;
     } catch (signInError) {
-      setError(signInError instanceof Error ? signInError.message : "Unable to start the demo.");
+      setError(signInError instanceof Error ? signInError.message : "The workspace could not be opened.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex flex-col items-center">
-      <CircularActionBadge
-        onClick={() => void launchDemo()}
-        loading={loading}
-        ariaLabel="Launch live demo"
-        label="LAUNCH LIVE DEMO • LAUNCH LIVE DEMO •"
-      />
-      <p className="mt-3 text-xs font-medium text-white/90">Tap to launch the live demo</p>
-      {error && <p className="mt-2 text-center text-sm text-[#B91C1C]" role="alert">{error}</p>}
+    <div className="flex flex-col items-start">
+      <button
+        type="button"
+        onClick={() => void openWorkspace()}
+        disabled={loading}
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#E2F87B] px-5 py-2.5 text-sm font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E] disabled:cursor-wait disabled:opacity-70 ${className}`}
+      >
+        {loading ? <LoaderCircle size={17} className="animate-spin" /> : <>{label}<ArrowUpRight size={17} /></>}
+      </button>
+      {error && <p className="mt-2 text-sm text-[#991B1B]" role="alert">{error}</p>}
     </div>
   );
 }

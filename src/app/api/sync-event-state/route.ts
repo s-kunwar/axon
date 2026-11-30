@@ -35,7 +35,7 @@ const requestSchema = z.object({
 );
 
 export async function POST(request: Request) {
-  // [PROD_AUTH_START] Demo requests execute as DEMO_USER_ID so judges never get 401.
+  // [PROD_AUTH_START] Local workspace requests execute as DEMO_USER_ID.
   // const supabase = await createClient();
   // const { data: { user } } = await supabase.auth.getUser();
   // if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

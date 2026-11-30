@@ -12,8 +12,8 @@ export default function ModeToggle({
   return (
     <div className="grid grid-cols-2 rounded-2xl bg-[#EAF2FA] p-1" role="group" aria-label="Summary view">
       {([
-        ["doctor", "Doctor Brief"],
-        ["plain", "Plain Summary"],
+        ["doctor", "Doctor Brief (60s)"],
+        ["plain", "My Plain Summary"],
       ] as const).map(([mode, label]) => (
         <button
           key={mode}

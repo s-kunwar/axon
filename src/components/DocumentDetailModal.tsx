@@ -67,7 +67,7 @@ export default function DocumentDetailModal({
             documentId: currentDocument.id,
             url: null,
             mimeType: null,
-            error: "Demo Mode: original file preview is not stored. Extracted clinical fields are shown below.",
+            error: "Sample documents do not include an original file preview. Extracted clinical fields are shown below.",
           });
         }
       });

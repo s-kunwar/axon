@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, CalendarDays, FileText, Mic, Plus, Stethoscope } from "lucide-react";
+import { ArrowLeft, CalendarDays, FileText, Mic, Plus, Stethoscope } from "lucide-react";
 import type { EventStatus, VisitType } from "@/types/clinical";
 import DocumentDetailModal, { type EventDocumentRecord } from "@/components/DocumentDetailModal";
 import DocumentUploadSheet from "@/components/DocumentUploadSheet";
@@ -12,6 +12,7 @@ import RevisionItemCard, { type RevisionItem } from "@/components/RevisionItemCa
 import MedicalIllustration3D from "@/components/ui/MedicalIllustration3D";
 import { formatEventStatus, formatReviewCountdown } from "@/lib/schemas";
 import { updateEventState, updateMedicationStatus } from "@/lib/data-store";
+import type { PatientProfile } from "@/types/clinical";
 
 type MedicationStatus = "taking_now" | "completed" | "stopped_side_effects" | "replaced_by_doctor";
 
@@ -89,12 +90,14 @@ const medicationStatusOptions: { value: MedicationStatus; label: string }[] = [
 ];
 
 export default function EventHubClient({
+  profile,
   initialEvent,
   initialEpisodes,
   documents,
   revisions,
   initialUploadOpen = false,
 }: {
+  profile: PatientProfile | null;
   initialEvent: EventRecord;
   initialEpisodes: EpisodeRecord[];
   documents: EventDocumentRecord[];
@@ -220,48 +223,47 @@ export default function EventHubClient({
 
   return (
     <main className="min-h-dvh w-full bg-[#EEF5FC] pb-10 text-[#0F172A]">
-      <header className="relative overflow-hidden rounded-b-[32px] bg-gradient-to-b from-[#6CA4DE] to-[#84B5E6] px-5 pb-7 pt-5 text-white">
+      <header className="relative mx-4 mt-4 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#6CA4DE] to-[#7FB2E6] p-5 text-white sm:mx-6 sm:p-6 lg:mx-8 lg:mt-8 lg:p-8">
         <MedicalIllustration3D variant="doctor-handoff" className="pointer-events-none absolute -right-7 top-4 h-32 w-36 opacity-20" />
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/dashboard" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur-md" aria-label="Back to health timelines">
             <ArrowLeft size={19} />
           </Link>
-          <span className="rounded-full bg-white/20 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md">Health Event Hub</span>
+          <span className="rounded-full bg-white/20 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md">Health Timeline</span>
         </div>
-        <div className="relative z-10 mt-4">
-          <h1 className="truncate text-[27px] font-medium leading-[1.08] tracking-[-0.03em]">{event.title}</h1>
-          <p className="mt-1 text-sm text-white/85">{event.specialty || "Health timeline"}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${statusPresentation.className}`}>{statusPresentation.label}</span>
-            {event.symptom_onset_label && <span className="rounded-full bg-white/20 px-3 py-1.5 text-[10px] font-semibold text-white">{event.symptom_onset_label}</span>}
-            {reviewCountdown && <span className="rounded-full bg-[#FEF3C7] px-3 py-1.5 text-[10px] font-bold text-[#92400E]">{reviewCountdown}</span>}
+        <div className="relative z-10 mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/75">{event.specialty || "Health timeline"}</p>
+            <h1 className="mt-1 text-3xl font-semibold leading-tight tracking-[-0.03em] sm:text-4xl">{event.title}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${statusPresentation.className}`}>{statusPresentation.label}</span>
+              {event.symptom_onset_label && <span className="rounded-full bg-white/20 px-3 py-1.5 text-[10px] font-semibold text-white">{event.symptom_onset_label}</span>}
+              {reviewCountdown && <span className="rounded-full bg-[#FEF3C7] px-3 py-1.5 text-[10px] font-bold text-[#92400E]">{reviewCountdown}</span>}
+              <span className="rounded-full border border-[#F6D782]/50 bg-[#FEF3C7] px-3 py-1.5 text-[10px] font-bold text-[#92400E]">
+                Known allergies: {profile?.drug_allergies?.length ? profile.drug_allergies.join(", ") : "None recorded"}
+              </span>
+            </div>
+            {(event.primary_doctor_name || event.primary_clinic_location) && (
+              <p className="mt-3 text-xs font-medium text-white/85">{[event.primary_doctor_name, event.primary_clinic_location].filter(Boolean).join(" · ")}</p>
+            )}
           </div>
-          {(event.primary_doctor_name || event.primary_clinic_location) && (
-            <p className="mt-3 text-xs font-medium text-white/85">
-              {[event.primary_doctor_name, event.primary_clinic_location].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          <div className="grid w-full shrink-0 gap-2 sm:grid-cols-3 lg:w-auto lg:min-w-[460px]">
+            <Link href={`/event/${event.id}/record`} className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#E2F87B] px-4 text-center text-xs font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E]">
+              <Mic size={16} /> Record Consultation
+            </Link>
+            <button type="button" onClick={() => setUploadOpen(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/15 px-4 text-center text-xs font-semibold text-white transition hover:bg-white/25">
+              <FileText size={16} /> Add Rx / Report
+            </button>
+            <Link href={`/event/${event.id}/handoff`} className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/15 px-4 text-center text-xs font-semibold text-white transition hover:bg-white/25">
+              <Stethoscope size={16} /> Doctor Handoff View
+            </Link>
+          </div>
         </div>
       </header>
 
-      <div className="space-y-4 px-5 pt-4">
-        <div className="grid grid-cols-2 gap-3">
-          <Link href={`/event/${event.id}/record`} className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#E2F87B] px-3 text-center text-xs font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E]">
-            <Mic size={17} /> New consultation
-          </Link>
-          <button type="button" onClick={() => setUploadOpen(true)} className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white bg-white px-3 text-center text-xs font-semibold text-[#397BB8] shadow-sm">
-            <FileText size={17} /> Add Rx / Report
-          </button>
-        </div>
-        <Link
-          href={`/event/${event.id}/handoff`}
-          className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#E2F87B] px-4 text-sm font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E]"
-        >
-          <span className="flex items-center gap-2"><Stethoscope size={18} /> Doctor Handoff &amp; Q&amp;A</span>
-          <ArrowUpRight size={18} />
-        </Link>
-
-        {error && <p className="rounded-2xl border border-[#FECACA] bg-white p-3 text-xs text-[#991B1B]" role="alert">{error}</p>}
+      <div className="grid grid-cols-1 items-start gap-5 px-4 pt-5 sm:px-6 lg:grid-cols-12 lg:gap-6 lg:px-8">
+        <div className="space-y-5 lg:col-span-7">
+          {error && <p className="rounded-2xl border border-[#FECACA] bg-white p-3 text-xs text-[#991B1B]" role="alert">{error}</p>}
 
         <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
           <div className="flex items-center justify-between gap-3">
@@ -434,6 +436,25 @@ export default function EventHubClient({
           )}
         </section>
 
+        <section className="rounded-[26px] border border-[#F6D782] bg-[#FFFBEB] p-4 shadow-[0_8px_24px_rgba(180,83,9,0.08)]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#92400E]">Plan Revisions</h2>
+              <p className="mt-1 text-[10px] text-[#92400E]">Revised with reason · A traceable record of plan changes</p>
+            </div>
+            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-semibold text-[#92400E]">{revisions.length}</span>
+          </div>
+          {revisions.length ? (
+            <div className="mt-3 space-y-2">
+              {revisions.map((revision) => <RevisionItemCard key={revision.id} revision={revision} eventId={event.id} handoff />)}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-2xl bg-white/70 p-3 text-xs text-[#92400E]">No plan changes have been recorded yet.</p>
+          )}
+        </section>
+
+        </div>
+        <div className="space-y-5 lg:sticky lg:top-6 lg:col-span-5">
         <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold">Consultation timeline</h2>
@@ -477,22 +498,7 @@ export default function EventHubClient({
           )}
         </section>
 
-        <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold">Change history</h2>
-              <p className="mt-1 text-[10px] text-[#64748B]">A traceable record of medication and diagnosis updates.</p>
-            </div>
-            <span className="rounded-full bg-[#EEF5FC] px-2.5 py-1 text-[10px] font-semibold text-[#397BB8]">{revisions.length}</span>
-          </div>
-          {revisions.length ? (
-            <div className="mt-3 space-y-2">
-              {revisions.map((revision) => <RevisionItemCard key={revision.id} revision={revision} eventId={event.id} />)}
-            </div>
-          ) : (
-            <p className="mt-3 rounded-2xl bg-[#F8FBFE] p-3 text-xs text-[#64748B]">No clinical revisions recorded yet.</p>
-          )}
-        </section>
+        </div>
       </div>
 
       <DocumentUploadSheet

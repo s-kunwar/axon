@@ -395,8 +395,8 @@ export default function RecordConsultationClient({
   }
 
   return (
-    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#EEF5FC] pb-32 text-[#0F172A]">
-      <header className="relative flex items-center justify-between overflow-hidden px-5 pb-3 pt-5">
+    <main className="relative flex min-h-dvh w-full flex-col bg-[#EEF5FC] pb-32 text-[#0F172A] lg:pb-8">
+      <header className="relative flex items-center justify-between overflow-hidden px-5 pb-3 pt-5 lg:px-10 lg:pt-8">
         <MedicalIllustration3D variant="doctor-handoff" className="pointer-events-none absolute right-0 top-0 h-20 w-24 opacity-10" />
         <Link href={`/event/${eventId}`} className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#4A89CC] shadow-sm" aria-label="Back">
           <ArrowLeft size={20} />
@@ -414,84 +414,89 @@ export default function RecordConsultationClient({
       </header>
 
       {captureMode === "post_visit_debrief" && (
-        <p className="mx-5 mt-1 rounded-2xl border border-white bg-white p-3 text-xs leading-5 text-[#475569] shadow-sm">
+        <p className="mx-5 mt-1 rounded-2xl border border-white bg-white p-3 text-xs leading-5 text-[#475569] shadow-sm lg:mx-10">
           Summarize what the doctor diagnosed, prescribed, and warned you to watch for.
         </p>
       )}
-      {recorder.keyNotice && <div className="mx-5 mt-3"><KeyNotSetNotice /></div>}
+      {recorder.keyNotice && <div className="mx-5 mt-3 lg:mx-10"><KeyNotSetNotice /></div>}
 
-      <div className="mt-4 flex gap-1.5 overflow-x-auto px-5 pb-1">
-        {pillars.map((pillar) => (
-          <span key={pillar.key} className={`shrink-0 rounded-full border px-2 py-1.5 text-[10px] font-semibold ${recorder.pillars[pillar.key] ? "border-[#86EFAC] bg-[#DCFCE7] text-[#166534]" : "border-[#D7E4F1] bg-white text-[#64748B]"}`}>
-            {recorder.pillars[pillar.key] && <Check className="mr-1 inline" size={11} />}
-            {pillar.label}
-          </span>
-        ))}
-      </div>
+      <div className="grid flex-1 grid-cols-1 items-start gap-4 px-5 pt-4 lg:grid-cols-12 lg:gap-6 lg:px-10">
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-7">
+          <section className="flex h-24 shrink-0 flex-col rounded-[26px] border border-white bg-white p-3 shadow-[0_8px_24px_rgba(108,164,222,0.12)]" aria-live="polite">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[11px] font-bold text-[#475569]">Live Speech (Auto-updating)</h2>
+              <div className="flex h-5 w-24 items-center gap-[3px]" aria-label={`Voice activity ${recorder.audioLevel}%`}>
+                {Array.from({ length: 16 }).map((_, index) => (
+                  <span key={index} className={`w-full rounded-full ${recorder.audioLevel >= ((index + 1) / 16) * 100 ? "bg-[#F43F5E]" : "bg-[#D7E4F1]"}`} style={{ height: `${6 + (index % 4) * 3}px` }} />
+                ))}
+              </div>
+            </div>
+            <p className="mt-2 line-clamp-2 flex-1 overflow-hidden text-base font-medium text-[#0F172A] transition-colors">{recorder.liveSubtitleText}</p>
+          </section>
 
-      <section className="mx-5 mt-3 flex h-24 shrink-0 flex-col rounded-[26px] border border-white bg-white p-3 shadow-[0_8px_24px_rgba(108,164,222,0.12)]" aria-live="polite">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[11px] font-bold text-[#475569]">Live Speech (Auto-updating)</h2>
-          <div className="flex h-5 w-24 items-center gap-[3px]" aria-label={`Voice activity ${recorder.audioLevel}%`}>
-            {Array.from({ length: 16 }).map((_, index) => (
-              <span
-                key={index}
-                className={`w-full rounded-full ${recorder.audioLevel >= ((index + 1) / 16) * 100 ? "bg-[#F43F5E]" : "bg-[#D7E4F1]"}`}
-                style={{ height: `${6 + (index % 4) * 3}px` }}
-              />
-            ))}
+          <section className="flex min-h-[260px] flex-1 flex-col overflow-y-auto rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)] lg:min-h-[55vh]" aria-live="polite">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-[#0F172A]">Processed Consultation Transcript</h2>
+              {recorder.isProcessingChunk && <span className="rounded-full bg-[#EEF5FC] px-2 py-1 text-[10px] font-semibold text-[#64748B]">Syncing...</span>}
+            </div>
+            {recorder.confirmedSegments.length === 0 ? (
+              <p className="text-sm text-[#94A3B8]">Verified transcript segments will appear here.</p>
+            ) : (
+              <div className="space-y-3">
+                {recorder.confirmedSegments.map((segment, index) => (
+                  <p key={`${segment.start_sec}-${index}`} className="text-[14px] leading-6 text-[#0F172A]">
+                    <span className="mr-2 font-semibold text-[#397BB8]">[{Math.floor(segment.start_sec / 60).toString().padStart(2, "0")}:{Math.floor(segment.start_sec % 60).toString().padStart(2, "0")}]</span>
+                    {segment.text}
+                  </p>
+                ))}
+              </div>
+            )}
+          </section>
+          {(recorder.error || saveError) && (
+            <p className="rounded-2xl border border-[#FECACA] bg-white p-3 text-xs text-[#991B1B] shadow-sm" role="alert">{saveError ?? recorder.error}</p>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-5 lg:rounded-[26px] lg:border lg:border-[#DCE8F5] lg:bg-white lg:p-5 lg:shadow-sm">
+          <section className="rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)] lg:border-0 lg:p-0 lg:shadow-none">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A]">Clinical completeness</h2>
+                <p className="mt-1 text-xs leading-5 text-[#64748B]">Quiet reminders help capture the key parts of the visit.</p>
+              </div>
+              <span className="rounded-full bg-[#EEF5FC] px-2.5 py-1 text-[10px] font-semibold text-[#397BB8]">{Object.values(recorder.pillars).filter(Boolean).length} / 5</span>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+              {pillars.map((pillar) => (
+                <span key={pillar.key} className={`flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[10px] font-semibold ${recorder.pillars[pillar.key] ? "border-[#86EFAC] bg-[#DCFCE7] text-[#166534]" : "border-[#D7E4F1] bg-[#F8FBFE] text-[#64748B]"}`}>
+                  {recorder.pillars[pillar.key] && <Check size={12} />}
+                  {pillar.label}
+                </span>
+              ))}
+            </div>
+          </section>
+          {recorder.activeNudge && (
+            <div className="relative rounded-2xl border border-[#F6D782] bg-[#FEF3C7] p-3 pr-11 text-sm font-semibold text-[#92400E]">
+              {recorder.activeNudge.question}
+              <button onClick={() => recorder.dismissNudge(recorder.activeNudge!.pillar)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full" aria-label="Dismiss tip">
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          <div className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-t border-white bg-white/95 px-5 py-4 backdrop-blur-xl lg:static lg:mt-auto lg:w-full lg:max-w-none lg:translate-x-0 lg:rounded-2xl lg:border lg:border-[#DCE8F5] lg:px-3 lg:shadow-sm">
+            <button onClick={() => recorder.isPaused ? recorder.resumeRecording() : recorder.pauseRecording()} className="flex h-12 min-w-20 items-center justify-center gap-1 rounded-xl border border-[#D7E4F1] bg-white px-3 text-xs font-semibold text-[#475569]">
+              {recorder.isPaused ? <Play size={16} /> : <Pause size={16} />}
+              {recorder.isPaused ? "Resume" : "Pause"}
+            </button>
+            <button className="grid h-[72px] w-[72px] place-items-center rounded-full border-[6px] border-[#FFE4E6] bg-[#F43F5E] text-white shadow-lg" aria-label="Recording active">
+              <Mic className="animate-pulse" size={28} />
+            </button>
+            <button onClick={() => void finishVisit()} disabled={recorder.isProcessingChunk} className="h-12 min-w-20 rounded-xl bg-[#E2F87B] px-3 text-xs font-semibold text-[#0F172A] disabled:opacity-60">
+              Finish Visit
+            </button>
           </div>
         </div>
-        <p className="mt-2 line-clamp-2 flex-1 overflow-hidden text-base font-medium text-[#0F172A] transition-colors">
-          {recorder.liveSubtitleText}
-        </p>
-      </section>
-
-      <section className="mx-5 mt-3 flex min-h-[260px] flex-1 flex-col overflow-y-auto rounded-[26px] border border-white bg-white p-4 shadow-[0_8px_24px_rgba(108,164,222,0.12)]" aria-live="polite">
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-          <h2 className="text-[11px] font-bold text-[#475569]">Processed Consultation Transcript</h2>
-          {recorder.isProcessingChunk && <span className="rounded-full bg-[#EEF5FC] px-2 py-1 text-[10px] font-semibold text-[#64748B]">Syncing...</span>}
-        </div>
-        {recorder.confirmedSegments.length === 0 ? (
-          <p className="text-sm text-[#94A3B8]">Verified transcript segments will appear here.</p>
-        ) : (
-          <div className="space-y-3">
-            {recorder.confirmedSegments.map((segment, index) => (
-              <p key={`${segment.start_sec}-${index}`} className="text-[14px] leading-6 text-[#0F172A]">
-                <span className="mr-2 font-semibold text-[#397BB8]">[{Math.floor(segment.start_sec / 60).toString().padStart(2, "0")}:{Math.floor(segment.start_sec % 60).toString().padStart(2, "0")}]</span>
-                {segment.text}
-              </p>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {(recorder.error || saveError) && (
-        <p className="mx-5 mt-3 rounded-2xl border border-[#FECACA] bg-white p-3 text-xs text-[#991B1B] shadow-sm" role="alert">
-          {saveError ?? recorder.error}
-        </p>
-      )}
-
-      {recorder.activeNudge && (
-        <div className="absolute bottom-24 left-5 right-5 z-20 rounded-2xl border border-[#F6D782] bg-[#FEF3C7] p-3 pr-11 text-sm font-semibold text-[#92400E] shadow-lg">
-          {recorder.activeNudge.question}
-          <button onClick={() => recorder.dismissNudge(recorder.activeNudge!.pillar)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full" aria-label="Dismiss tip">
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      <div className="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-t border-white bg-white/90 px-5 py-4 backdrop-blur-xl">
-        <button onClick={() => recorder.isPaused ? recorder.resumeRecording() : recorder.pauseRecording()} className="flex h-12 min-w-20 items-center justify-center gap-1 rounded-xl border border-[#D7E4F1] bg-white px-3 text-xs font-semibold text-[#475569]">
-          {recorder.isPaused ? <Play size={16} /> : <Pause size={16} />}
-          {recorder.isPaused ? "Resume" : "Pause"}
-        </button>
-        <button className="grid h-[88px] w-[88px] place-items-center rounded-full border-[6px] border-[#FFE4E6] bg-[#F43F5E] text-white shadow-lg" aria-label="Recording active">
-          <Mic className="animate-pulse" size={32} />
-        </button>
-        <button onClick={() => void finishVisit()} disabled={recorder.isProcessingChunk} className="h-12 min-w-20 rounded-xl bg-[#E2F87B] px-3 text-xs font-semibold text-[#0F172A] disabled:opacity-60">
-          Finish Visit
-        </button>
       </div>
       <span className="sr-only">{wake.isWakeLockActive ? "Screen Awake" : "Screen wake lock unavailable"}</span>
     </main>

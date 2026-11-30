@@ -262,6 +262,7 @@ export async function loadClinicSnapshot(): Promise<ClinicSnapshot> {
 }
 
 export async function loadEventSnapshot(eventId: string): Promise<{
+  profile: PatientProfile | null;
   event: HealthEvent;
   episodes: ClinicalEpisode[];
   documents: EventDocument[];
@@ -271,6 +272,7 @@ export async function loadEventSnapshot(eventId: string): Promise<{
   const event = snapshot.events.find((item) => item.id === eventId);
   if (!event) return null;
   return {
+    profile: snapshot.profile,
     event,
     episodes: byNewest(snapshot.episodes.filter((item) => item.event_id === eventId), "visit_date"),
     documents: byNewest(snapshot.documents.filter((item) => item.event_id === eventId), "captured_at"),

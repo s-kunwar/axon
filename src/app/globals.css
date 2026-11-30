@@ -23,7 +23,7 @@ body {
 
 body {
   margin: 0;
-  background: linear-gradient(135deg, #D7E9D7 0%, #D8E7F5 52%, #C6DDF4 100%);
+  background: #EEF5FC;
   color: var(--ink-primary);
   font-family: var(--font-plus-jakarta), Inter, sans-serif;
 }

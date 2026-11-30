@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import type { HealthEvent } from "@/types/clinical";
 import { formatEventStatus, formatReviewCountdown } from "@/lib/schemas";
 import OrganicSquircleCard from "@/components/ui/OrganicSquircleCard";
@@ -29,46 +29,33 @@ export default function ConditionCard({ event }: { event: HealthEvent }) {
   return (
     <OrganicSquircleCard
       href={`/event/${event.id}`}
-      className="block rounded-[26px] border border-white p-5 shadow-[0_8px_24px_rgba(108,164,222,0.12)] transition active:scale-[0.99]"
+      className="flex h-full flex-col justify-between rounded-[24px] border border-[#DCE8F5] bg-white p-5 shadow-sm transition-all hover:border-[#6CA4DE] hover:shadow-[0_12px_32px_rgba(108,164,222,0.14)] active:scale-[0.99] sm:p-6"
     >
-      <div className="flex items-start gap-3.5">
-        <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#EEF5FC] text-[#4A89CC]">
-          <MedicalIllustration3D variant={illustration} className="relative h-12 w-12" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold tracking-[-0.02em] text-[#0F172A]">{event.title}</h2>
-              {event.specialty && (
-                <span className="mt-1 inline-block rounded-full bg-[#EEF5FC] px-2.5 py-1 text-[10px] font-semibold text-[#4A89CC]">
-                  {event.specialty}
-                </span>
-              )}
-            </div>
-            <ChevronRight className="mt-1 shrink-0 text-[#8AA9C8]" size={20} />
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-[#64748B]">Last visit: {date}</p>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badgeClass}`}>
-              {status.label}
-            </span>
-          </div>
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#EEF5FC] text-[#4A89CC]">
+            <MedicalIllustration3D variant={illustration} className="relative h-12 w-12" />
+          </span>
+          <span className={`rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${badgeClass}`}>{status.label}</span>
+        </div>
+        <div className="mt-5">
+          {event.specialty && <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#397BB8]">{event.specialty}</p>}
+          <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-[#0F172A]">{event.title}</h2>
+          <p className="mt-3 text-xs font-medium text-[#64748B]">Last visit: {date}</p>
           {(event.primary_doctor_name || event.primary_clinic_location) && (
-            <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#475569]">
-              <MapPin size={12} className="shrink-0 text-[#4A89CC]" />
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#475569]">
+              <MapPin size={13} className="shrink-0 text-[#4A89CC]" />
               {[event.primary_doctor_name, event.primary_clinic_location].filter(Boolean).join(" · ")}
             </p>
           )}
-          {event.symptom_onset_label && (
-            <p className="mt-1 text-[11px] text-[#64748B]">Symptoms started: {event.symptom_onset_label}</p>
-          )}
-          {reviewCountdown && (
-            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-semibold text-[#92400E]">
-              <CalendarDays size={12} />
-              {reviewCountdown}
-            </p>
-          )}
+          {event.symptom_onset_label && <p className="mt-1 text-xs text-[#64748B]">Symptoms started: {event.symptom_onset_label}</p>}
         </div>
+      </div>
+      <div className="mt-5 flex min-h-9 items-center justify-between gap-2 border-t border-[#E8EFF6] pt-3">
+        {reviewCountdown ? (
+          <p className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-semibold text-[#92400E]"><CalendarDays size={12} />{reviewCountdown}</p>
+        ) : <span className="text-[10px] text-[#94A3B8]">Health timeline</span>}
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#397BB8]">Open Timeline <ArrowUpRight size={14} /></span>
       </div>
     </OrganicSquircleCard>
   );

@@ -17,13 +17,26 @@ export default function PatientProfileSheet({
   profile,
   fullName,
   saveProfile,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+  triggerClassName,
 }: {
   profile: PatientProfile | null;
   fullName: string | null;
   saveProfile: (input: PatientProfileInput) => Promise<{ ok: true } | { ok: false; error: string }>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+  triggerClassName?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  function setOpen(next: boolean) {
+    if (controlledOpen === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  }
   const [age, setAge] = useState(profile?.age?.toString() ?? "");
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex | "">(profile?.biological_sex ?? "");
   const [allergies, setAllergies] = useState(profile?.drug_allergies ?? []);
@@ -78,10 +91,10 @@ export default function PatientProfileSheet({
 
   return (
     <>
-      <button
+      {!hideTrigger && <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`mt-4 flex max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-[11px] font-semibold backdrop-blur-md ${
+        className={triggerClassName ?? `mt-4 flex max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-[11px] font-semibold backdrop-blur-md ${
           allergies.length
             ? "border-[#F6D782]/60 bg-[#FEF3C7] text-[#7C4A03]"
             : "border-white/30 bg-white/20 text-white"
@@ -90,7 +103,7 @@ export default function PatientProfileSheet({
       >
         {allergies.length ? <ShieldAlert size={14} className="shrink-0" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-[#E2F87B]" />}
         <span className="truncate">{safetyLabel} · Tap to edit</span>
-      </button>
+      </button>}
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/35 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="patient-profile-title">

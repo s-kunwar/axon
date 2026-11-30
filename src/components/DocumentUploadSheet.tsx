@@ -140,7 +140,7 @@ export default function DocumentUploadSheet({
           captured_at: new Date().toISOString(),
         };
         await saveEventDocument(documentRecord);
-        setSuccessMessage("Document saved in Demo Mode. Open it from the event timeline to inspect its details.");
+        setSuccessMessage("Document saved to the sample workspace. Open it from the event timeline to inspect its details.");
         router.refresh();
         return;
       }

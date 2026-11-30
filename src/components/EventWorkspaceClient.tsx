@@ -7,6 +7,7 @@ import { loadEventSnapshot, type ClinicSnapshot } from "@/lib/data-store";
 import type { EventDocument, TimelineRevision } from "@/types/clinical";
 
 type EventSnapshot = {
+  profile: ClinicSnapshot["profile"];
   event: ClinicSnapshot["events"][number];
   episodes: ClinicSnapshot["episodes"];
   documents: EventDocument[];
@@ -57,6 +58,7 @@ export default function EventWorkspaceClient({
   return (
     <EventHubClient
       key={eventId}
+      profile={snapshot.profile}
       initialEvent={snapshot.event}
       initialEpisodes={snapshot.episodes}
       documents={snapshot.documents}

@@ -182,7 +182,7 @@ export async function POST(request: Request) {
     }, { status: 400 });
   }
 
-  // [PROD_AUTH] Demo requests execute as DEMO_USER_ID so judges never get 401.
+  // [PROD_AUTH] Local workspace requests execute as DEMO_USER_ID.
   // const supabase = await createClient();
   // const { data: { user } } = await supabase.auth.getUser();
   // if (!user && !DEMO_MODE) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

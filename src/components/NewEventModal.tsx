@@ -44,7 +44,13 @@ function dateAfterDays(days: number) {
   return localDateValue(date);
 }
 
-export default function NewEventModal({ createEvent }: { createEvent: CreateEventAction }) {
+export default function NewEventModal({
+  createEvent,
+  fixedTrigger = true,
+}: {
+  createEvent: CreateEventAction;
+  fixedTrigger?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [specialty, setSpecialty] = useState("");
@@ -98,11 +104,12 @@ export default function NewEventModal({ createEvent }: { createEvent: CreateEven
 
   return (
     <>
-      <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-5 py-4">
+      <div className={fixedTrigger ? "fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-5 py-4" : "w-full"}>
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#E2F87B] px-6 text-[15px] font-semibold text-[#0F172A] shadow-lg transition hover:bg-[#D4EE5E] active:scale-[0.99]"
+          id="new-health-event"
+          className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#E2F87B] px-5 text-sm font-semibold text-[#0F172A] shadow-sm transition hover:bg-[#D4EE5E] active:scale-[0.99] ${fixedTrigger ? "h-14 gap-3 px-6 text-[15px] shadow-lg" : ""}`}
         >
           <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F172A] text-[#E2F87B]">
             <Plus size={19} />
